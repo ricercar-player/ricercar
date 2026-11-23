@@ -383,8 +383,9 @@ export component SettingsPage inherits PageScroll {
                             spacing: 2px;
                             horizontal-stretch: 1;
                             Text { text: d.desc; font-size: Theme.fs-md; font-weight: 500; color: Theme.text; overflow: elide; }
-                            Text { text: d.name; font-size: Theme.fs-sm; color: Theme.text2; }
+                            Text { text: d.network ? d.detail : d.name; font-size: Theme.fs-sm; color: Theme.text2; overflow: elide; }
                         }
+                        if d.network: Badge { y: (parent.height - self.height) / 2; text: @tr("UPNP"); tint: Theme.accent; }
                         if d.hardware: Badge { y: (parent.height - self.height) / 2; text: @tr("BIT-PERFECT"); tint: Theme.good; }
                         if d.shared: Badge { y: (parent.height - self.height) / 2; text: @tr("SHARED"); tint: Theme.warn; }
                         if d.absent: Badge { y: (parent.height - self.height) / 2; text: @tr("NOT CONNECTED"); tint: Theme.warn; }
@@ -504,6 +505,24 @@ export component SettingsPage inherits PageScroll {
             Row {
                 label: @tr("Share my library (UPnP media server)");
                 Toggle { checked <=> App.server-enabled; toggled => { App.settings-changed(); } }
+            }
+            Divider { }
+            Row {
+                label: @tr("Find media servers and players");
+                hint: @tr("DLNA servers (MiniDLNA…) appear in the sidebar, UPnP players among the outputs.");
+                Toggle { label: @tr("Find media servers and players"); checked <=> App.discover-enabled; toggled => { App.settings-changed(); } }
+            }
+            if App.discover-enabled: Divider { }
+            if App.discover-enabled: Row {
+                label: @tr("Device addresses");
+                hint: @tr("When the search finds nothing (VLAN, container): addresses of device descriptions, separated by spaces.");
+                TextField {
+                    width: 260px;
+                    placeholder: "http://192.168.1.20:8200/rootDesc.xml";
+                    text <=> App.extra-devices;
+                    edited => { App.text-setting-edited(); }
+                    accepted => { App.settings-changed(); }
+                }
             }
             Divider { }
             Row {

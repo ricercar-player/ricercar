@@ -31,6 +31,8 @@ pub struct Extras {
     stations: Option<Rc<VecModel<StationRow>>>,
     /// Network status revision shown in the settings.
     network_rev: Option<u64>,
+    /// Revision of the devices found on the network shown in the outputs.
+    discovery_rev: Option<u64>,
     /// Interface names behind the settings choice ("" first: all).
     net_ifaces: Vec<String>,
     /// Devices whose capabilities panel is open, being probed, or failed.
@@ -347,6 +349,8 @@ pub fn load_settings(ui: &Rc<Ui>) {
     app.set_renderer_name(cfg.network.name.clone().into());
     app.set_renderer_enabled(cfg.network.renderer);
     app.set_server_enabled(cfg.network.media_server);
+    app.set_discover_enabled(cfg.network.discover);
+    app.set_extra_devices(cfg.network.devices.join(" ").into());
     refresh_interfaces(ui);
     refresh_network_status(ui);
     app.set_lb_token(cfg.scrobble.listenbrainz_token.clone().into());
@@ -560,10 +564,20 @@ fn rate_histogram(ui: &Ui) -> Vec<ricercar_core::RateCount> {
     }
 }
 
+/// Called from the player tick: the devices found on the network changed.
+pub fn poll_discovery(ui: &Ui) {
+    let rev = ui.ctx.discovery.revision();
+    if ui.extras.borrow().discovery_rev != Some(rev) {
+        ui.extras.borrow_mut().discovery_rev = Some(rev);
+        refresh_devices(ui);
+    }
+}
+
 pub fn refresh_devices(ui: &Ui) {
     // A card plugged in or out may now sit behind another hw: name.
     crate::outputs::forget_cards();
-    let current = ui.ctx.ctl.device_name();
+    // What is chosen (a renderer may not be connected yet).
+    let current = ui.ctx.config.read().unwrap().audio.device.clone();
     let cache = ui.saved_state.borrow().dac_caps.clone();
     let dsd = ui.ctx.config.read().unwrap().audio.dsd.clone();
     let hist = rate_histogram(ui);
@@ -577,6 +591,7 @@ pub fn refresh_devices(ui: &Ui) {
         })
         .collect();
     crate::outputs::remember(ui, &listed);
+    let renderers = ui.ctx.discovery.renderers();
     let mut rows: Vec<DeviceRow> = devices
         .into_iter()
         .filter(|d| d.kind != ricercar_audio::DeviceKind::Null)
@@ -643,8 +658,17 @@ pub fn refresh_devices(ui: &Ui) {
             }
         })
         .collect();
+    rows.extend(renderers.iter().map(|r| DeviceRow {
+        selected: r.output == current,
+        desc: r.name.clone().into(),
+        detail: r.detail.clone().into(),
+        network: true,
+        name: r.output.clone().into(),
+        ..Default::default()
+    }));
     if !rows.iter().any(|r| r.selected) {
         let null = current == "null";
+        let player = current.starts_with("upnp:");
         // A PipeWire output that is not connected now: its remembered name.
         let node = ricercar_audio::device::pipewire_node(&current);
         let absent = node.map(|n| {
@@ -654,11 +678,13 @@ pub fn refresh_devices(ui: &Ui) {
         rows.push(DeviceRow {
             desc: if null {
                 t("Null sink").into()
+            } else if player {
+                t("UPnP player").into()
             } else {
                 absent.clone().unwrap_or_else(|| current.clone())
             }
             .into(),
-            absent: absent.is_some(),
+            absent: absent.is_some() || player,
             name: if null {
                 t("Discards audio (testing)").into()
             } else {
@@ -813,6 +839,13 @@ fn settings_changed(ui: &Rc<Ui>) {
         }
         c.network.renderer = app.get_renderer_enabled();
         c.network.media_server = app.get_server_enabled();
+        c.network.discover = app.get_discover_enabled();
+        c.network.devices = app
+            .get_extra_devices()
+            .split_whitespace()
+            .filter(|u| u.starts_with("http://"))
+            .map(str::to_string)
+            .collect();
         c.online.lyrics = app.get_lyrics_online();
         c.online.cover_art = app.get_covers_online();
         c.online.plugin_catalog = app.get_plugins_online();
@@ -966,6 +999,7 @@ pub fn wire(ui: &Rc<Ui>) {
     });
     app.on_refresh_devices(|| {
         with_ui(|ui| {
+            ui.ctx.discovery.refresh();
             refresh_devices(ui);
             probe_devices(ui);
         })

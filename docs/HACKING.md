@@ -9,7 +9,7 @@ Everything a newcomer needs to implement a feature end to end. Read
 |---|---|---|
 | `ricercar-audio` | Decoding (symphonia), DSD (`dsd/`), ALSA output, gapless, ReplayGain, HTTP streaming | `PlayerHandle` (`player.rs`), `device.rs` (`list_devices`, `probe_device`), `sink.rs` (`null` / `file:` sinks) |
 | `ricercar-core` | Library (SQLite + FTS5), queue controller, config, covers, file watcher | `Library` (`library.rs`), `Controller` / `CtlEvent` / `CtlState` / `QueueItem` (`controller.rs`), `Config` + XDG paths (`config.rs`), `CoverCache` (`covers.rs`) |
-| `ricercar-upnp` | UPnP AV + OpenHome renderer, MediaServer, SSDP, GENA | `start_with`, `RendererHandle` (`lib.rs`), one file per service |
+| `ricercar-upnp` | UPnP AV + OpenHome renderer, MediaServer, SSDP, GENA; and the control point side: discovery (`disco.rs`), SOAP and HTTP clients (`control.rs`, `client.rs`), ContentDirectory browsing (`dlna.rs`, `source.rs`), renderer output (`renderer.rs`, `gena.rs`) | `start_with`, `RendererHandle` (`lib.rs`), one file per service; `scan`, `server_sources`, `connect_renderer` |
 | `ricercar-mpris` | MPRIS D-Bus server (zbus) | `lib.rs` |
 | `ricercar-online` | Cover Art Archive, lrclib lyrics, radio-browser, ListenBrainz / Last.fm | one module per service, offline queues in `scrobble.rs` |
 | `ricercar-daemon` | Wires everything into an `AppContext`; the headless `ricercar-daemon` binary | `AppContext` (`lib.rs`) |
@@ -28,6 +28,27 @@ the audio `PlayerHandle` and publishes `CtlEvent`s on a bus. Subscribers are
 the UI (`player.rs::wire`), MPRIS, UPnP eventing and the scrobblers. Nothing
 reads the player directly. Subscribe with `Controller::subscribe()`, read the
 current `CtlState` with `Controller::lock()` (keep the guard short).
+
+### Network devices
+
+`ricercar-daemon`'s `Discovery` searches the network (SSDP `M-SEARCH` on the
+chosen interface, plus the description URLs of `[network] devices`) every 30
+seconds and keeps what it finds.
+
+- **DLNA servers** become built-in sources of the plugin host
+  (`PluginHost::set_builtin`, trait `Builtin`): the sidebar, the browse page,
+  `plugin://` queue items and the "Source" hop of the signal path are the
+  plugin code, with `ricercar-upnp/src/source.rs` answering `browse.list` and
+  `track.resolve` from ContentDirectory in process. Items are listed from the
+  server's own tree; the played URL is the `res` of the original file (never
+  one flagged `DLNA.ORG_CI=1` or raw PCM when another exists).
+- **Renderers** are outputs named `upnp:<udn>`. `connect_renderer` builds a
+  `PlayerHandle` with `ricercar_audio::spawn_external`: the controller sends
+  the usual engine commands, `renderer.rs` turns them into AVTransport and
+  RenderingControl actions and reports the renderer's state back as engine
+  events, so the queue, gapless arming and play counts work as for a sound
+  card. Library files are served by the existing HTTP server (to the
+  renderers ricercar plays on even when the media server is off).
 
 ### Cue sheets
 

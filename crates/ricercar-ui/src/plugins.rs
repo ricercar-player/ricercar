@@ -270,7 +270,11 @@ pub fn poll(ui: &Rc<Ui>) {
     refresh_libraries(ui, &statuses);
     refresh_rows(ui, &statuses);
     crate::plugin_settings::refresh(ui);
-    refresh_sections(ui, &statuses);
+    // DLNA servers found on the network browse like plugins, but have no
+    // settings row.
+    let mut browsable = statuses.clone();
+    browsable.extend(host(ui).builtin_statuses());
+    refresh_sections(ui, &browsable);
     refresh_search_scopes(ui, &statuses);
     crate::setup::refresh_plugins(ui);
     let open = ui.plugins.borrow().signin.clone();
@@ -545,6 +549,7 @@ fn rebuild_nav(ui: &Ui) {
     let order: Vec<(String, String)> = host(ui)
         .statuses()
         .into_iter()
+        .chain(host(ui).builtin_statuses())
         .map(|s| (s.id, s.name))
         .collect();
     let pv = ui.plugins.borrow();

@@ -122,6 +122,9 @@ export struct DeviceRow {
     dsd-native: bool,
     // "DoP" / "NATIVE DSD" on the row when not converting
     dsd-badge: string,
+    // a UPnP renderer on the network, with its model under the name
+    network: bool,
+    detail: string,
 }
 
 // A declared source plugin, for the settings page.
@@ -605,6 +608,8 @@ export global App {
     in-out property <string> renderer-name;
     in-out property <bool> renderer-enabled;
     in-out property <bool> server-enabled;
+    in-out property <bool> discover-enabled;
+    in-out property <string> extra-devices;
     in property <string> network-status;
     // network interface choice: "All interfaces", then one per interface
     in property <[string]> net-ifaces;

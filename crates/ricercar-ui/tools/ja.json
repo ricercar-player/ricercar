@@ -511,5 +511,16 @@
 "You can change all of this later in Settings.": "これらはすべて後で設定から変更できます。",
 "None": "なし",
 "Not signed in": "未サインイン",
-"The plugin catalogue could not be read (offline?). You can add plugins later from the Plugins page.": "プラグインカタログを読み込めませんでした（オフライン？）。後でプラグインのページから追加できます。"
+"The plugin catalogue could not be read (offline?). You can add plugins later from the Plugins page.": "プラグインカタログを読み込めませんでした（オフライン？）。後でプラグインのページから追加できます。",
+"UPNP": "UPNP",
+"Find media servers and players": "メディアサーバーとプレーヤーを探す",
+"DLNA servers (MiniDLNA…) appear in the sidebar, UPnP players among the outputs.": "DLNAサーバー（MiniDLNAなど）はサイドバーに、UPnPプレーヤーは出力一覧に表示されます。",
+"Device addresses": "デバイスのアドレス",
+"When the search finds nothing (VLAN, container): addresses of device descriptions, separated by spaces.": "検索で何も見つからない場合（VLAN、コンテナ）：デバイス記述のアドレスを空白で区切って入力します。",
+"UPnP player": "UPnPプレーヤー",
+"DLNA server": "DLNAサーバー",
+"Transport": "転送",
+"HTTP (ricercar)": "HTTP (ricercar)",
+"HTTP": "HTTP",
+"decoded and played by the device, not bit-perfect": "デバイスがデコードして再生（ビットパーフェクトではありません）"
 }

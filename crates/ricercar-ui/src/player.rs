@@ -327,6 +327,7 @@ fn tick_inner(ui: &Rc<Ui>) {
     }
 
     crate::extras::poll_network_status(ui);
+    crate::extras::poll_discovery(ui);
     crate::plugins::poll(ui);
 
     // ---- library changes & scan progress
@@ -660,8 +661,13 @@ fn update_chain(ui: &Ui, st: &CtlState) {
     app.set_device_label(output.playing.clone().into());
 
     let mut hops = Vec::new();
+    // The queue plays on a UPnP renderer: the file goes over HTTP as it is,
+    // the device decodes it.
+    let network = c.device_kind == DeviceKind::Network;
     // A plugin hands over a URL; what follows is decoded and played as is.
     let plugin = ui.ctx.ctl.plugin_name(&info.uri);
+    let dlna = ricercar_core::plugin::parse_plugin_uri(&info.uri)
+        .is_some_and(|(id, _)| ui.ctx.plugins.is_builtin(&id));
     // The plugin may relay the stream itself: the original codec,
     // unchanged, so bit-perfect still holds; say so all the same.
     let relayed = st.delivery == Some(ricercar_core::plugin::Delivery::Proxied);
@@ -673,6 +679,8 @@ fn update_chain(ui: &Ui, st: &CtlState) {
                     "{name} ({})",
                     t("relayed locally, original codec unchanged")
                 )
+            } else if dlna {
+                format!("{name} · {}", t("DLNA server"))
             } else {
                 format!("{name} · {}", t("plugin"))
             }
@@ -694,6 +702,12 @@ fn update_chain(ui: &Ui, st: &CtlState) {
             codec.map(|c| format!("{c} · ")).unwrap_or_default(),
             khz(f.sample_rate),
             f.channels,
+            if lossy { " · lossy" } else { "" }
+        ),
+        (codec, None, None) if network && rate.is_some() => format!(
+            "{}{} kHz{}",
+            codec.map(|c| format!("{c} · ")).unwrap_or_default(),
+            khz(rate.unwrap_or(0)),
             if lossy { " · lossy" } else { "" }
         ),
         (Some(c), None, _) => c.to_string(),
@@ -773,6 +787,7 @@ fn update_chain(ui: &Ui, st: &CtlState) {
     }
     // Volume only appears when it changes the samples.
     let gain_touch = !gain_locked
+        && !network
         && (st.muted
             || st.volume < 100
             || (!c.bit_perfect && hardware && c.volume == 100 && dsd.is_none()));
@@ -791,7 +806,7 @@ fn update_chain(ui: &Ui, st: &CtlState) {
         });
     }
     // Fixed at 100 %: no volume processing, said explicitly.
-    if st.fixed_volume && !gain_locked {
+    if st.fixed_volume && !gain_locked && !network {
         hops.push(ChainHop {
             label: t("Volume").into(),
             value: t("Volume fixed at 100 %").into(),
@@ -831,7 +846,27 @@ fn update_chain(ui: &Ui, st: &CtlState) {
         ),
         DeviceKind::Null => (t("Null sink: audio discarded").to_string(), 1),
         DeviceKind::File => (format!("{} · {}", c.device, t("written to a file")), 1),
+        DeviceKind::Network => (
+            format!(
+                "{} · {}",
+                output.playing,
+                t("decoded and played by the device, not bit-perfect")
+            ),
+            1,
+        ),
     };
+    if network {
+        hops.push(ChainHop {
+            label: t("Transport").into(),
+            value: if info.path.is_some() {
+                t("HTTP (ricercar)")
+            } else {
+                t("HTTP")
+            }
+            .into(),
+            state: 0,
+        });
+    }
     hops.push(ChainHop {
         label: t("Device").into(),
         value: dev_desc.into(),
@@ -882,6 +917,18 @@ fn update_chain(ui: &Ui, st: &CtlState) {
         short.push(ChainHop {
             label: "".into(),
             value: c.container.unwrap_or("?").into(),
+            state: 0,
+        });
+    }
+    if network {
+        short.push(ChainHop {
+            label: "".into(),
+            value: if info.path.is_some() {
+                t("HTTP (ricercar)")
+            } else {
+                t("HTTP")
+            }
+            .into(),
             state: 0,
         });
     }

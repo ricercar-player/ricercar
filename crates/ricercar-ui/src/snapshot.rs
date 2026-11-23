@@ -219,6 +219,7 @@ pub fn start(ui: &Rc<Ui>, dir: std::path::PathBuf) {
         "state" => return state_tour(),
         "plugins" => return plugins_tour(dir),
         "stream" => return stream_tour(dir),
+        "network" => return network_tour(dir),
         _ => {}
     }
     let _ = ui;
@@ -768,6 +769,152 @@ fn stream_tour(dir: std::path::PathBuf) {
             ),
         ),
         ("stream-back-into-hole", (1200, Box::new(|_| {}))),
+    ];
+    let dir = Rc::new(dir);
+    let mut delay = 0;
+    let n = steps.len();
+    for (i, (name, (wait, f))) in steps.into_iter().enumerate() {
+        delay += wait;
+        let dir = dir.clone();
+        slint::Timer::single_shot(Duration::from_millis(delay), move || {
+            with_ui(|ui| f(ui));
+            if !name.is_empty() {
+                capture(&dir, name);
+            }
+            if i + 1 == n {
+                let _ = slint::quit_event_loop();
+            }
+        });
+    }
+}
+
+// ------------------------------------------------------------------ network tour
+
+/// A DLNA server with a made-up tree, for the tour.
+struct DemoServer;
+
+impl ricercar_core::plugin::Builtin for DemoServer {
+    fn call(
+        &self,
+        method: &str,
+        params: serde_json::Value,
+    ) -> Result<serde_json::Value, ricercar_core::plugin::PluginError> {
+        use serde_json::json;
+        let folder = |r: &str, t: &str| json!({"ref": r, "kind": "folder", "title": t});
+        let album = |r: &str, t: &str, n: u32| json!({"ref": r, "kind": "album", "title": t, "track_count": n});
+        let track = |r: &str, n: u32, t: &str, ms: u64| {
+            json!({"ref": r, "kind": "track", "title": t, "artist": "Demo Ensemble",
+                "album": "Night Sessions", "track_no": n, "duration_ms": ms,
+                "format": {"sample_rate": 96000, "bits": 24, "codec": "FLAC"}})
+        };
+        Ok(match (method, params["ref"].as_str().unwrap_or("")) {
+            ("browse.root", _) => json!({"sections": [
+                folder("music", "Music"), folder("folders", "Folders"), folder("video", "Video")]}),
+            ("browse.list", "music") => json!({"items": [
+                album("a1", "Night Sessions", 3), album("a2", "Morning Light", 9),
+                folder("artists", "Artist"), folder("genres", "Genre")], "has_more": false}),
+            ("browse.list", "a1") => json!({"items": [
+                track("t1", 1, "Nocturne", 251_000), track("t2", 2, "Low Tide", 198_000),
+                track("t3", 3, "After Hours", 307_000)], "has_more": false}),
+            ("item.get", "a1") => album("a1", "Night Sessions", 3),
+            ("browse.list", _) => json!({"items": [], "has_more": false}),
+            _ => return Err(ricercar_core::plugin::PluginError::Unavailable),
+        })
+    }
+}
+
+/// `RICERCAR_SNAPSHOT_TOUR=network`: a DLNA server in the sidebar and its
+/// tree, a UPnP renderer among the outputs, and the signal path of a track
+/// played on it.
+fn network_tour(dir: std::path::PathBuf) {
+    let steps: Vec<(&str, Step)> = vec![
+        (
+            "",
+            (
+                600,
+                Box::new(|ui| {
+                    seed_demo(ui);
+                    ui.ctx.plugins.set_builtin(vec![(
+                        "dlna-demo".into(),
+                        "Basement NAS".into(),
+                        std::sync::Arc::new(DemoServer),
+                    )]);
+                    ui.ctx.discovery.seed(vec![ricercar_daemon::RendererInfo {
+                        output: "upnp:demo".into(),
+                        name: "Living room streamer".into(),
+                        detail: "Naim Uniti Atom".into(),
+                    }]);
+                }),
+            ),
+        ),
+        (
+            "network-server",
+            (
+                1500,
+                Box::new(|ui| {
+                    ui.navigate(
+                        Page::Browse,
+                        &crate::plugins::browse_arg("dlna-demo", "music", "Music"),
+                        true,
+                    )
+                }),
+            ),
+        ),
+        (
+            "network-album",
+            (
+                1500,
+                Box::new(|ui| {
+                    ui.navigate(
+                        Page::Browse,
+                        &crate::plugins::browse_arg("dlna-demo", "a1", "Night Sessions"),
+                        true,
+                    )
+                }),
+            ),
+        ),
+        (
+            "network-outputs",
+            (
+                1200,
+                Box::new(|ui| {
+                    ui.ctx
+                        .update_config(|c| c.audio.device = "upnp:demo".into());
+                    crate::extras::refresh_devices(ui);
+                    ui.navigate(Page::Settings, "", true);
+                }),
+            ),
+        ),
+        (
+            "",
+            (
+                600,
+                Box::new(|ui| {
+                    // The queue plays on the renderer: nothing answers here,
+                    // the signal path is what is shown.
+                    let (handle, _ext) =
+                        ricercar_audio::spawn_external(ricercar_audio::ChainInfo {
+                            device: "upnp:demo".into(),
+                            device_kind: ricercar_audio::DeviceKind::Network,
+                            format: None,
+                            container: None,
+                            volume: 100,
+                            bit_perfect: false,
+                            dsd: None,
+                        });
+                    ui.ctx
+                        .ctl
+                        .set_device_with("upnp:demo", handle, Some((40, false)));
+                    let tracks = ui.ctx.lib.tracks(ricercar_core::TrackSort::Title);
+                    ui.ctx
+                        .ctl
+                        .play_library_tracks(&tracks, 0, ricercar_core::PlayContext::None);
+                    ui.app().set_np_tab(2);
+                    ui.app().set_now_playing_open(true);
+                }),
+            ),
+        ),
+        ("network-signal-path", (1500, Box::new(|_| {}))),
     ];
     let dir = Rc::new(dir);
     let mut delay = 0;

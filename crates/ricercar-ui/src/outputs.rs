@@ -187,6 +187,20 @@ pub fn forget_cards() {
 
 /// How to show `device` with what is known now (never blocks).
 pub fn describe(ui: &Ui, device: &str) -> Shown {
+    if device.starts_with("upnp:") {
+        let name = ui
+            .ctx
+            .discovery
+            .renderers()
+            .into_iter()
+            .find(|r| r.output == device)
+            .map_or_else(|| t("UPnP player").to_string(), |r| r.name);
+        return Shown {
+            playing: format!("{name} [UPnP]"),
+            label: name,
+            absent: None,
+        };
+    }
     if let Some(name) = hw_name(device) {
         return Shown {
             label: name.clone(),

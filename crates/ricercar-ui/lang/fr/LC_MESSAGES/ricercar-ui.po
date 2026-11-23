@@ -399,6 +399,10 @@ msgid "Hardware devices (hw:) are opened exclusively: no mixer, no resampling, n
 msgstr "Les périphériques matériels (hw:) sont ouverts en exclusif : sans mixeur, sans rééchantillonnage, à la fréquence native de chaque titre."
 
 msgctxt "SettingsPage"
+msgid "UPNP"
+msgstr "UPNP"
+
+msgctxt "SettingsPage"
 msgid "BIT-PERFECT"
 msgstr "BIT-PERFECT"
 
@@ -559,6 +563,22 @@ msgstr "Lecture depuis d'autres applis (renderer UPnP / OpenHome)"
 msgctxt "SettingsPage"
 msgid "Share my library (UPnP media server)"
 msgstr "Partager ma bibliothèque (serveur UPnP)"
+
+msgctxt "SettingsPage"
+msgid "Find media servers and players"
+msgstr "Rechercher les serveurs et lecteurs multimédias"
+
+msgctxt "SettingsPage"
+msgid "DLNA servers (MiniDLNA…) appear in the sidebar, UPnP players among the outputs."
+msgstr "Les serveurs DLNA (MiniDLNA…) apparaissent dans la barre latérale, les lecteurs UPnP parmi les sorties."
+
+msgctxt "SettingsPage"
+msgid "Device addresses"
+msgstr "Adresses d'appareils"
+
+msgctxt "SettingsPage"
+msgid "When the search finds nothing (VLAN, container): addresses of device descriptions, separated by spaces."
+msgstr "Si la recherche ne trouve rien (VLAN, conteneur) : adresses des descriptions d'appareils, séparées par des espaces."
 
 msgctxt "SettingsPage"
 msgid "Network interface"

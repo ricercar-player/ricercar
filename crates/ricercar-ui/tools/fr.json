@@ -511,5 +511,16 @@
 "You can change all of this later in Settings.": "Vous pourrez tout modifier plus tard dans les Réglages.",
 "None": "Aucun",
 "Not signed in": "Non connecté",
-"The plugin catalogue could not be read (offline?). You can add plugins later from the Plugins page.": "Le catalogue des plugins n'a pas pu être lu (hors ligne ?). Vous pourrez ajouter des plugins plus tard depuis la page Plugins."
+"The plugin catalogue could not be read (offline?). You can add plugins later from the Plugins page.": "Le catalogue des plugins n'a pas pu être lu (hors ligne ?). Vous pourrez ajouter des plugins plus tard depuis la page Plugins.",
+"UPNP": "UPNP",
+"Find media servers and players": "Rechercher les serveurs et lecteurs multimédias",
+"DLNA servers (MiniDLNA…) appear in the sidebar, UPnP players among the outputs.": "Les serveurs DLNA (MiniDLNA…) apparaissent dans la barre latérale, les lecteurs UPnP parmi les sorties.",
+"Device addresses": "Adresses d'appareils",
+"When the search finds nothing (VLAN, container): addresses of device descriptions, separated by spaces.": "Si la recherche ne trouve rien (VLAN, conteneur) : adresses des descriptions d'appareils, séparées par des espaces.",
+"UPnP player": "Lecteur UPnP",
+"DLNA server": "serveur DLNA",
+"Transport": "Transport",
+"HTTP (ricercar)": "HTTP (ricercar)",
+"HTTP": "HTTP",
+"decoded and played by the device, not bit-perfect": "décodé et lu par l'appareil, pas bit-perfect"
 }

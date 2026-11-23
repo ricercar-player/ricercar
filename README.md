@@ -122,6 +122,12 @@ Most Linux players either sound right or look right. ricercar tries to do both:
 ### Network & integration
 - **UPnP AV MediaRenderer + OpenHome** (Product, Playlist, Info, Time, Volume) on one device
 - **UPnP MediaServer**: browse your library from any DLNA app
+- **DLNA servers as a source**: MiniDLNA, Gerbera or a NAS appear in the
+  sidebar with their own tree; files play from their original `res` URL
+- **UPnP control point**: play the queue on a network streamer (Naim,
+  Bluesound, WiiM, another ricercar…) listed among the outputs. The file goes
+  out unchanged over HTTP; the streamer decodes it, so the signal path says
+  it is not bit-perfect
 - **Choice of network interface**: announce and serve on one interface
   only (VPN, Docker, virtual machines)
 - **MPRIS**: media keys, desktop widgets, `playerctl`
@@ -465,6 +471,8 @@ name = "Living room"       # name shown in phone apps
 renderer = true            # UPnP AV + OpenHome renderer
 media_server = true        # share the library over UPnP
 interface = "eth0"         # serve on this interface only; omit for all
+discover = true            # find DLNA servers and UPnP renderers
+devices = ["http://192.168.1.20:8200/rootDesc.xml"]  # when multicast is blocked
 
 [ui]
 theme = "dark"             # dark | light
