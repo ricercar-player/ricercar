@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 use std::time::{Duration, Instant};
 
 use ricercar_audio::TrackOpts;
+use ricercar_audio::device::{DeviceKind, classify};
 use ricercar_audio::dsd::DsdMode;
 use ricercar_audio::player::{ChainInfo, EngineEvent, PlayerHandle, TransportStatus};
 use serde::{Deserialize, Serialize};
@@ -416,6 +417,11 @@ pub struct Controller {
     continuous: Arc<AtomicBool>,
     /// Serialises volume and mute changes against the fixed-volume lock.
     volume_gate: Mutex<()>,
+    /// `[audio] fixed_volume`, and a network output that takes no volume
+    /// changes: either holds the volume (on a network output only the
+    /// second does: the renderer has its own volume).
+    fixed_cfg: AtomicBool,
+    fixed_out: AtomicBool,
     /// DSD output mode per device name (`[audio.dsd]`); PCM if absent.
     dsd_modes: RwLock<BTreeMap<String, DsdMode>>,
 }
@@ -490,6 +496,8 @@ impl Controller {
             resolver: Arc::new(RwLock::new(None)),
             continuous: Arc::new(AtomicBool::new(false)),
             volume_gate: Mutex::new(()),
+            fixed_cfg: AtomicBool::new(false),
+            fixed_out: AtomicBool::new(false),
             dsd_modes: RwLock::new(BTreeMap::new()),
         };
         ctl.spawn_bridge();
@@ -697,6 +705,47 @@ impl Controller {
         if name == self.device_name() {
             return;
         }
+        self.switch_to(name, ricercar_audio::player::spawn_player(name));
+    }
+
+    /// Switch to an output driven from outside the audio engine (a network
+    /// renderer, see `ricercar_audio::spawn_external`).
+    /// `volume`: the output's own (volume, muted), `None` when it takes no
+    /// volume changes.
+    pub fn set_device_with(&self, name: &str, handle: PlayerHandle, volume: Option<(u32, bool)>) {
+        if name == self.device_name() {
+            return;
+        }
+        self.switch_to(name, handle);
+        self.set_output_volume(volume);
+    }
+
+    /// The volume of a network output, as it reports it (`None`: it takes
+    /// no changes, the volume is held like a fixed one).
+    pub fn set_output_volume(&self, volume: Option<(u32, bool)>) {
+        self.fixed_out.store(volume.is_none(), Ordering::SeqCst);
+        if let Some((v, m)) = volume {
+            self.set_volume_shown(v, m);
+        }
+        self.apply_fixed();
+    }
+
+    /// Show a volume the output changed itself (a remote control on the
+    /// renderer); nothing is sent to the output.
+    pub fn set_volume_shown(&self, percent: u32, muted: bool) {
+        {
+            let _gate = self.volume_gate();
+            let mut st = self.lock();
+            if st.fixed_volume {
+                return;
+            }
+            st.volume = percent.min(100);
+            st.muted = muted;
+        }
+        self.events.publish(CtlEvent::VolumeChanged);
+    }
+
+    fn switch_to(&self, name: &str, handle: PlayerHandle) {
         let (resume, pos, vol, muted) = {
             let st = self.lock();
             (
@@ -707,9 +756,11 @@ impl Controller {
             )
         };
         self.player().stop();
-        let handle = ricercar_audio::player::spawn_player(name);
-        handle.set_volume(vol);
-        handle.set_mute(muted);
+        // A network output keeps its own volume (`set_output_volume`).
+        if classify(name) != DeviceKind::Network {
+            handle.set_volume(vol);
+            handle.set_mute(muted);
+        }
         handle.set_gain(*self.rg_preamp.lock().unwrap());
         handle.set_dsd_mode(self.dsd_mode_for(name));
         *self.player() = handle;
@@ -719,6 +770,8 @@ impl Controller {
             st.chain = chain_stub(name);
             st.status = TransportStatus::Stopped;
         }
+        self.fixed_out.store(false, Ordering::SeqCst);
+        self.apply_fixed();
         *self.pending.lock().unwrap() = Pending::default();
         if resume {
             self.reload_at(pos);
@@ -1230,6 +1283,18 @@ impl Controller {
     /// unmuted and every later volume or mute change, from any caller, is
     /// ignored until it is turned off. ReplayGain and preamp are separate.
     pub fn set_fixed_volume(&self, on: bool) {
+        self.fixed_cfg.store(on, Ordering::SeqCst);
+        self.apply_fixed();
+    }
+
+    /// Hold (or free) the volume as the settings and the output say.
+    fn apply_fixed(&self) {
+        let remote = classify(&self.device_name()) == DeviceKind::Network;
+        let on = if remote {
+            self.fixed_out.load(Ordering::SeqCst)
+        } else {
+            self.fixed_cfg.load(Ordering::SeqCst)
+        };
         let _gate = self.volume_gate();
         {
             let mut st = self.lock();
@@ -1242,7 +1307,7 @@ impl Controller {
                 st.muted = false;
             }
         }
-        if on {
+        if on && !remote {
             let p = self.player();
             p.set_volume(100);
             p.set_mute(false);

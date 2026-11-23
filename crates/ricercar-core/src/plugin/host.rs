@@ -127,7 +127,21 @@ struct Slot {
     no_move: AtomicBool,
 }
 
+/// A source that runs inside ricercar and answers the plugin protocol's
+/// calls itself (DLNA media servers found on the network): no process, no
+/// config entry, no settings row.
+pub trait Builtin: Send + Sync {
+    fn call(&self, method: &str, params: Value) -> Result<Value, PluginError>;
+}
+
+struct BuiltinSource {
+    id: String,
+    name: String,
+    source: Arc<dyn Builtin>,
+}
+
 struct Inner {
+    builtin: RwLock<Vec<BuiltinSource>>,
     configs: Mutex<Vec<PluginConfig>>,
     slots: Mutex<HashMap<String, Arc<Slot>>>,
     output: RwLock<OutputInfo>,
@@ -312,6 +326,7 @@ impl PluginHost {
     pub fn new(version: &str, data_root: PathBuf, cache_root: PathBuf) -> PluginHost {
         PluginHost {
             inner: Arc::new(Inner {
+                builtin: RwLock::new(Vec::new()),
                 configs: Mutex::new(Vec::new()),
                 slots: Mutex::new(HashMap::new()),
                 output: RwLock::new(OutputInfo::default()),
@@ -372,7 +387,69 @@ impl PluginHost {
     }
 
     pub fn status(&self, id: &str) -> Option<PluginStatus> {
-        self.statuses().into_iter().find(|s| s.id == id)
+        self.statuses()
+            .into_iter()
+            .chain(self.builtin_statuses())
+            .find(|s| s.id == id)
+    }
+
+    /// Replace the built-in sources `(id, name, source)`. Their status is
+    /// running and browsable; the sidebar shows each under its name.
+    pub fn set_builtin(&self, sources: Vec<(String, String, Arc<dyn Builtin>)>) {
+        let changed = {
+            let mut cur = self.inner.builtin.write().unwrap();
+            let same = cur.len() == sources.len()
+                && cur
+                    .iter()
+                    .zip(&sources)
+                    .all(|(a, b)| a.id == b.0 && a.name == b.1);
+            *cur = sources
+                .into_iter()
+                .map(|(id, name, source)| BuiltinSource { id, name, source })
+                .collect();
+            !same
+        };
+        if changed {
+            self.touch();
+            let ids: Vec<String> = self
+                .inner
+                .builtin
+                .read()
+                .unwrap()
+                .iter()
+                .map(|b| b.id.clone())
+                .collect();
+            for id in ids {
+                self.refresh_queue_items(&id);
+            }
+        }
+    }
+
+    /// Statuses of the built-in sources, in the order they were set.
+    pub fn builtin_statuses(&self) -> Vec<PluginStatus> {
+        self.inner
+            .builtin
+            .read()
+            .unwrap()
+            .iter()
+            .map(|b| {
+                let mut st = PluginStatus::new(&b.id, RunState::Running);
+                st.name = b.name.clone();
+                st.caps.browse = true;
+                st.caps.resolve = true;
+                st
+            })
+            .collect()
+    }
+
+    /// Whether `id` is a built-in source (not a plugin process).
+    pub fn is_builtin(&self, id: &str) -> bool {
+        self.inner
+            .builtin
+            .read()
+            .unwrap()
+            .iter()
+            .any(|b| b.id == id)
     }
 
     /// Start, stop or restart processes to match `configs` (applied live).
@@ -763,6 +840,17 @@ impl PluginHost {
     /// retried once, a rate limit blocks further calls for a while, and
     /// `auth_required` marks the plugin signed out.
     pub fn call(&self, id: &str, method: &str, params: Value) -> Result<Value, PluginError> {
+        let builtin = self
+            .inner
+            .builtin
+            .read()
+            .unwrap()
+            .iter()
+            .find(|b| b.id == id)
+            .map(|b| b.source.clone());
+        if let Some(b) = builtin {
+            return b.call(method, params);
+        }
         let timeout = match method {
             "auth.complete" => AUTH_COMPLETE_TIMEOUT,
             "track.resolve" => RESOLVE_TIMEOUT,

@@ -17,7 +17,9 @@ pub use content::{
     Biography, Fact, ItemDetails, LyricLine, LyricWord, MAX_BIOGRAPHY, MAX_FACTS, MAX_LYRIC_LINES,
     MAX_SHELF_ITEMS, MAX_SHELVES, PluginLyrics, Shelf,
 };
-pub use host::{PlaylistEdited, PluginHost, PluginStatus, RADIO_LIMIT, RunState, TRACKS_MAX};
+pub use host::{
+    Builtin, PlaylistEdited, PluginHost, PluginStatus, RADIO_LIMIT, RunState, TRACKS_MAX,
+};
 
 /// Protocol version spoken by this host.
 pub const PROTOCOL: u32 = 1;

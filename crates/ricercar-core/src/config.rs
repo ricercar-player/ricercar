@@ -135,6 +135,21 @@ pub struct NetworkConfig {
     /// all of them. A name, not an address: it survives DHCP renewals.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub interface: String,
+    /// Look for DLNA media servers (browse them) and UPnP renderers (play
+    /// on them) on the network.
+    pub discover: bool,
+    /// Description URLs of devices to use without searching for them
+    /// (multicast blocked: VLANs, containers).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub devices: Vec<String>,
+}
+
+impl NetworkConfig {
+    /// Something needs the HTTP and SSDP services: the renderer, the media
+    /// server, or playing on the renderers found.
+    pub fn runs(&self) -> bool {
+        self.renderer || self.media_server || self.discover
+    }
 }
 
 impl Default for NetworkConfig {
@@ -144,6 +159,8 @@ impl Default for NetworkConfig {
             renderer: true,
             media_server: true,
             interface: String::new(),
+            discover: true,
+            devices: Vec::new(),
         }
     }
 }
