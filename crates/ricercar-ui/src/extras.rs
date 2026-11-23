@@ -654,6 +654,8 @@ pub fn refresh_devices(ui: &Ui) {
                     Some(DsdOutput::Native) => t("DSD: NATIVE").into(),
                     _ => "".into(),
                 },
+                network: false,
+                detail: "".into(),
                 name: d.name.into(),
             }
         })

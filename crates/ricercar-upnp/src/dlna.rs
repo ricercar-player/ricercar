@@ -30,7 +30,7 @@ pub enum Entry {
     /// An audio item: `info.uri` is the `res` of the original file.
     Track {
         id: String,
-        info: TrackInfo,
+        info: Box<TrackInfo>,
     },
 }
 
@@ -117,7 +117,10 @@ pub fn parse_listing(didl_text: &str) -> (Vec<Entry>, u32) {
                             art: info.cover,
                         }));
                     } else if class.starts_with("object.item.audioItem") && !info.uri.is_empty() {
-                        out.push(Entry::Track { id, info });
+                        out.push(Entry::Track {
+                            id,
+                            info: Box::new(info),
+                        });
                     }
                 }
             }

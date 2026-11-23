@@ -841,6 +841,8 @@ mod tests {
         // It reported its own volume.
         assert_eq!(remote.volume, Some((55, false)));
         ctl.set_device_with("upnp:fake", remote.handle, remote.volume);
+        // The controller listens to the new output from its next look.
+        std::thread::sleep(Duration::from_millis(800));
         assert_eq!(ctl.lock().volume, 55);
         assert!(!ctl.volume_fixed());
 
@@ -920,6 +922,8 @@ mod tests {
         )
         .unwrap();
         ctl.set_device_with("upnp:fake", remote.handle, remote.volume);
+        // The controller listens to the new output from its next look.
+        std::thread::sleep(Duration::from_millis(800));
         ctl.play_tracks(
             vec![track(1, "flac"), track(2, "flac")],
             0,
@@ -969,6 +973,8 @@ mod tests {
         )
         .unwrap();
         ctl.set_device_with("upnp:fake", remote.handle, remote.volume);
+        // The controller listens to the new output from its next look.
+        std::thread::sleep(Duration::from_millis(800));
         ctl.play_tracks(vec![track(1, "dsf")], 0, PlayContext::None);
         let end = Instant::now() + Duration::from_secs(10);
         loop {

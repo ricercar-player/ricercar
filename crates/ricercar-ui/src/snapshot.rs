@@ -848,9 +848,9 @@ fn network_tour(dir: std::path::PathBuf) {
             ),
         ),
         (
-            "network-server",
+            "",
             (
-                1500,
+                600,
                 Box::new(|ui| {
                     ui.navigate(
                         Page::Browse,
@@ -860,10 +860,11 @@ fn network_tour(dir: std::path::PathBuf) {
                 }),
             ),
         ),
+        ("network-server", (1500, Box::new(|_| {}))),
         (
-            "network-album",
+            "",
             (
-                1500,
+                600,
                 Box::new(|ui| {
                     ui.navigate(
                         Page::Browse,
@@ -873,10 +874,11 @@ fn network_tour(dir: std::path::PathBuf) {
                 }),
             ),
         ),
+        ("network-album", (1500, Box::new(|_| {}))),
         (
-            "network-outputs",
+            "",
             (
-                1200,
+                600,
                 Box::new(|ui| {
                     ui.ctx
                         .update_config(|c| c.audio.device = "upnp:demo".into());
@@ -885,6 +887,9 @@ fn network_tour(dir: std::path::PathBuf) {
                 }),
             ),
         ),
+        ("network-outputs", (1200, Box::new(|_| {}))),
+        ("", (100, Box::new(|ui| scroll_page(ui, 420.0)))),
+        ("network-outputs-list", (600, Box::new(|_| {}))),
         (
             "",
             (

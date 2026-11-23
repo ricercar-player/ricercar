@@ -819,6 +819,7 @@ mod tests {
             renderer: true,
             media_server: false,
             interface: String::new(),
+            discover: false,
             ..Default::default()
         };
         net.apply(&ctl, &cfg);
