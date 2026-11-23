@@ -3,6 +3,8 @@ use std::collections::VecDeque;
 use symphonia::core::audio::GenericAudioBufferRef;
 use symphonia::core::codecs::CodecParameters;
 use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions};
+use symphonia::core::codecs::registry::CodecRegistry;
+use symphonia::core::common::Tier;
 use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, TrackType};
 use symphonia::core::io::{MediaSource, MediaSourceStream, MediaSourceStreamOptions};
@@ -200,6 +202,18 @@ fn percent_decode_edges() {
     assert_eq!(percent_decode("%4"), "%4");
 }
 
+/// Symphonia's codecs plus Opus, which it does not ship yet; at the fallback
+/// tier so a first-party decoder takes over once it exists.
+fn codecs() -> &'static CodecRegistry {
+    static CODECS: std::sync::LazyLock<CodecRegistry> = std::sync::LazyLock::new(|| {
+        let mut r = CodecRegistry::new();
+        symphonia::default::register_enabled_codecs(&mut r);
+        r.register_audio_decoder_at_tier::<symphonia_opus::OpusDecoder>(Tier::Fallback);
+        r
+    });
+    &CODECS
+}
+
 fn extension_of(uri: &str) -> Option<String> {
     let path = uri.rsplit_once(['?', '#']).map_or(uri, |a| a.0);
     let ext = path.rsplit_once('.')?.1.to_lowercase();
@@ -267,7 +281,7 @@ impl TrackSource {
             Some(CodecParameters::Audio(p)) => p,
             _ => return Err(AudioError::Decode("no decodable audio codec".into())),
         };
-        let decoder = symphonia::default::get_codecs()
+        let decoder = codecs()
             .make_audio_decoder(params, &AudioDecoderOptions::default())
             .map_err(|e| AudioError::Decode(format!("decoder: {e}")))?;
 

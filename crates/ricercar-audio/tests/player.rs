@@ -333,6 +333,35 @@ fn lossy_decodes_and_completes() {
 }
 
 #[test]
+fn opus_decodes_and_completes() {
+    let (_h, got) = play_to_end("opus", None, &["tone.opus"]);
+    assert!(got.len() > 100_000, "opus: output unexpectedly short");
+}
+
+/// An ID3v2 tag bigger than the probe window (large embedded cover) must not
+/// hide the MPEG frames behind it.
+#[test]
+fn mp3_with_large_id3v2_tag() {
+    let size = 3 << 20;
+    let syncsafe = (0..4).map(|i| ((size >> (21 - 7 * i)) & 0x7f) as u8);
+    let mut data = b"ID3\x03\x00\x00".to_vec();
+    data.extend(syncsafe);
+    data.resize(10 + size, 0); // padding
+    data.extend(std::fs::read(fix("tone.mp3")).unwrap());
+    let path = std::env::temp_dir().join(format!("ricercar-test-id3-{}.mp3", std::process::id()));
+    std::fs::write(&path, data).unwrap();
+
+    let (h, out) = spawn_file_player("id3big");
+    let sub = h.subscribe();
+    h.load(format!("file://{}", path.display()));
+    assert!(wait_finished(&sub, 20), "playback did not finish");
+    let got = std::fs::read(&out).unwrap();
+    let _ = std::fs::remove_file(&out);
+    let _ = std::fs::remove_file(&path);
+    assert!(got.len() > 100_000, "output unexpectedly short");
+}
+
+#[test]
 fn aiff_is_bit_exact() {
     let (_h, got) = play_to_end("aiff", None, &["tone_16_441.aiff"]);
     let golden = std::fs::read(fix("golden_16_441.raw")).unwrap();

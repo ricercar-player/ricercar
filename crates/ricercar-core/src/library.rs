@@ -13,7 +13,8 @@ use walkdir::WalkDir;
 use crate::meta::{TagInfo, file_uri, read_tags};
 
 pub const SUPPORTED_EXTS: &[&str] = &[
-    "flac", "wav", "aiff", "aif", "aifc", "mp3", "ogg", "oga", "m4a", "mp4", "alac", "dsf", "dff",
+    "flac", "wav", "aiff", "aif", "aifc", "mp3", "ogg", "oga", "opus", "m4a", "mp4", "alac", "dsf",
+    "dff",
 ];
 
 /// Bump with a new step in `schema`: each step upgrades from the version
