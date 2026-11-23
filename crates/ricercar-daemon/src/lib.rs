@@ -13,9 +13,12 @@ use ricercar_core::writer::{Durability, LatestWriter};
 use ricercar_core::{Controller, Library, watcher::WatcherHandle};
 
 pub mod diag;
+mod discover;
 pub mod logging;
 pub mod lyrics;
 mod scrobble;
+
+pub use discover::{Discovery, RendererInfo};
 
 /// Up, non-loopback IPv4 interfaces (name, address) the UPnP services can
 /// be limited to.
@@ -194,6 +197,8 @@ pub struct AppContext {
     /// Source plugins declared in the config (docs/plugins.md).
     pub plugins: ricercar_core::plugin::PluginHost,
     network: Arc<Network>,
+    /// DLNA servers and UPnP renderers found on the network.
+    pub discovery: Arc<Discovery>,
     watcher: Arc<RwLock<Option<WatcherHandle>>>,
     _mpris: Option<zbus::blocking::Connection>,
 }
@@ -254,7 +259,7 @@ impl Network {
         let Some(cfg) = applied.clone() else {
             return;
         };
-        if cfg.interface.is_empty() || self.disabled || !(cfg.renderer || cfg.media_server) {
+        if cfg.interface.is_empty() || self.disabled || !cfg.runs() {
             return;
         }
         let now = ricercar_upnp::interface_ipv4(&cfg.interface);
@@ -289,7 +294,7 @@ impl Network {
             self.set_status(NetworkStatus::Starting);
             h.stop();
         }
-        if self.disabled || !(cfg.renderer || cfg.media_server) {
+        if self.disabled || !cfg.runs() {
             self.set_status(NetworkStatus::Off);
             return;
         }
@@ -299,6 +304,7 @@ impl Network {
             media_server: cfg.media_server,
             port,
             interface: (!cfg.interface.is_empty()).then(|| cfg.interface.clone()),
+            control_point: cfg.discover,
         };
         match ricercar_upnp::start(ctl.clone(), &opts) {
             Ok(h) => {
@@ -382,7 +388,12 @@ pub fn startup(args: Args, hooks: Hooks) -> Result<AppContext, Box<dyn std::erro
     let lib = Arc::new(Library::open(&db)?);
     let covers = Arc::new(CoverCache::new(CoverCache::default_dir()));
 
-    let ctl = Arc::new(Controller::new(lib.clone(), &cfg.audio.device));
+    // A renderer is connected once it is found (`Discovery`).
+    let device = match ricercar_audio::device::classify(&cfg.audio.device) {
+        ricercar_audio::DeviceKind::Network => "null",
+        _ => &cfg.audio.device,
+    };
+    let ctl = Arc::new(Controller::new(lib.clone(), device));
     let plugins = ricercar_core::plugin::PluginHost::new(
         env!("CARGO_PKG_VERSION"),
         config::data_dir(),
@@ -445,6 +456,14 @@ pub fn startup(args: Args, hooks: Hooks) -> Result<AppContext, Box<dyn std::erro
     };
 
     let config = Arc::new(RwLock::new(cfg));
+    let discovery = Discovery::start(
+        ctl.clone(),
+        plugins.clone(),
+        config.clone(),
+        network.clone(),
+        quit.clone(),
+        args.no_upnp,
+    );
     let io = Arc::new(LatestWriter::new("ricercar-io"));
     scrobble::spawn(ctl.clone(), config.clone());
     watch_plugin_tables(
@@ -470,6 +489,7 @@ pub fn startup(args: Args, hooks: Hooks) -> Result<AppContext, Box<dyn std::erro
         ctl,
         lib,
         covers,
+        discovery,
         config,
         config_path,
         io,
@@ -624,7 +644,11 @@ impl AppContext {
             (roots, network, plugins, c.clone())
         };
         if cfg.audio.device != self.ctl.device_name() {
-            self.ctl.set_device(&cfg.audio.device);
+            if cfg.audio.device.starts_with("upnp:") {
+                self.discovery.use_output(&cfg.audio.device);
+            } else {
+                self.ctl.set_device(&cfg.audio.device);
+            }
             self.plugins
                 .set_output(output_info(&cfg.audio.device, None));
         }
@@ -641,6 +665,7 @@ impl AppContext {
         }
         if old_network != cfg.network {
             self.restart_network();
+            self.discovery.refresh();
         }
     }
 
@@ -794,6 +819,7 @@ mod tests {
             renderer: true,
             media_server: false,
             interface: String::new(),
+            ..Default::default()
         };
         net.apply(&ctl, &cfg);
         let NetworkStatus::Running { port } = net.status.read().unwrap().clone() else {
