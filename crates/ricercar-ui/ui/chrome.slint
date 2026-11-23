@@ -171,120 +171,122 @@ export component Sidebar inherits Rectangle {
             }
         }
         Rectangle { height: 14px; }
-        NavItem {
-            icon: Icons.house;
-            text: @tr("Home");
-            active: App.page == Page.home;
-            clicked => { App.navigate(Page.home, ""); }
-        }
-        NavItem {
-            icon: Icons.disc-3;
-            text: @tr("Albums");
-            active: App.page == Page.albums || App.page == Page.album;
-            clicked => { App.navigate(Page.albums, ""); }
-        }
-        NavItem {
-            icon: Icons.users-round;
-            text: @tr("Artists");
-            active: App.page == Page.artists || App.page == Page.artist;
-            clicked => { App.navigate(Page.artists, ""); }
-        }
-        NavItem {
-            icon: Icons.music;
-            text: @tr("Tracks");
-            active: App.page == Page.tracks;
-            clicked => { App.navigate(Page.tracks, ""); }
-        }
-        NavItem {
-            icon: Icons.tag;
-            text: @tr("Genres");
-            active: App.page == Page.genres || App.page == Page.genre;
-            clicked => { App.navigate(Page.genres, ""); }
-        }
-        NavItem {
-            icon: Icons.feather;
-            text: @tr("Composers");
-            active: App.page == Page.composers || App.page == Page.composer;
-            clicked => { App.navigate(Page.composers, ""); }
-        }
-        NavItem {
-            icon: Icons.heart;
-            text: @tr("Favorites");
-            active: App.page == Page.favorites;
-            clicked => { App.navigate(Page.favorites, ""); }
-        }
-        NavItem {
-            icon: Icons.radio;
-            text: @tr("Radio");
-            active: App.page == Page.radio;
-            clicked => { App.navigate(Page.radio, ""); }
-        }
-        NavItem {
-            icon: Icons.puzzle;
-            text: @tr("Plugins");
-            badge: App.plugin-updates;
-            accessible-description: App.plugin-updates > 0 ? @tr("{n} update available" | "{n} updates available" % App.plugin-updates) : "";
-            active: App.page == Page.plugins;
-            clicked => { App.navigate(Page.plugins, ""); }
-        }
-        // Sections of each signed-in plugin, under its name.
-        for n in App.plugin-nav: VerticalLayout {
-            spacing: 2px;
-            if n.header: HorizontalLayout {
-                padding-left: 12px;
-                padding-top: 16px;
-                height: 46px;
-                Text {
-                    text: n.title;
-                    font-size: Theme.fs-xs;
-                    font-weight: 700;
-                    letter-spacing: 0.6px;
-                    color: Theme.text3;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
-            }
-            if !n.header: NavItem {
-                icon: n.kind == "playlist" ? Icons.list-music : n.kind == "album" ? Icons.disc-3 : n.kind == "artist" ? Icons.users-round : n.kind == "track" ? Icons.music : Icons.library;
-                text: n.title;
-                active: App.page == Page.browse && App.br-arg == n.arg;
-                clicked => { App.navigate(Page.browse, n.arg); }
-            }
-        }
-        Rectangle { height: 18px; }
-        HorizontalLayout {
-            padding-left: 12px;
-            padding-right: 4px;
-            height: 30px;
-            Text {
-                text: @tr("Playlists");
-                font-size: Theme.fs-xs;
-                font-weight: 700;
-                letter-spacing: 0.6px;
-                color: Theme.text3;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            if App.plugin-library: IconButton {
-                icon: Icons.refresh-cw;
-                size: 26px;
-                icon-size: 14px;
-                tooltip: @tr("Refresh plugin playlists");
-                clicked => { App.plugin-libraries-reload(); }
-            }
-            IconButton {
-                icon: Icons.plus;
-                size: 26px;
-                icon-size: 15px;
-                tooltip: @tr("New playlist");
-                clicked => { root.new-playlist(); }
-            }
-        }
+        // Everything under the search scrolls: signed-in plugins add sections,
+        // which must not push the player bar out of a short window.
         ScrollView {
             vertical-stretch: 1;
             VerticalLayout {
                 spacing: 2px;
                 alignment: start;
+                NavItem {
+                    icon: Icons.house;
+                    text: @tr("Home");
+                    active: App.page == Page.home;
+                    clicked => { App.navigate(Page.home, ""); }
+                }
+                NavItem {
+                    icon: Icons.disc-3;
+                    text: @tr("Albums");
+                    active: App.page == Page.albums || App.page == Page.album;
+                    clicked => { App.navigate(Page.albums, ""); }
+                }
+                NavItem {
+                    icon: Icons.users-round;
+                    text: @tr("Artists");
+                    active: App.page == Page.artists || App.page == Page.artist;
+                    clicked => { App.navigate(Page.artists, ""); }
+                }
+                NavItem {
+                    icon: Icons.music;
+                    text: @tr("Tracks");
+                    active: App.page == Page.tracks;
+                    clicked => { App.navigate(Page.tracks, ""); }
+                }
+                NavItem {
+                    icon: Icons.tag;
+                    text: @tr("Genres");
+                    active: App.page == Page.genres || App.page == Page.genre;
+                    clicked => { App.navigate(Page.genres, ""); }
+                }
+                NavItem {
+                    icon: Icons.feather;
+                    text: @tr("Composers");
+                    active: App.page == Page.composers || App.page == Page.composer;
+                    clicked => { App.navigate(Page.composers, ""); }
+                }
+                NavItem {
+                    icon: Icons.heart;
+                    text: @tr("Favorites");
+                    active: App.page == Page.favorites;
+                    clicked => { App.navigate(Page.favorites, ""); }
+                }
+                NavItem {
+                    icon: Icons.radio;
+                    text: @tr("Radio");
+                    active: App.page == Page.radio;
+                    clicked => { App.navigate(Page.radio, ""); }
+                }
+                NavItem {
+                    icon: Icons.puzzle;
+                    text: @tr("Plugins");
+                    badge: App.plugin-updates;
+                    accessible-description: App.plugin-updates > 0 ? @tr("{n} update available" | "{n} updates available" % App.plugin-updates) : "";
+                    active: App.page == Page.plugins;
+                    clicked => { App.navigate(Page.plugins, ""); }
+                }
+                // Sections of each signed-in plugin, under its name.
+                for n in App.plugin-nav: VerticalLayout {
+                    spacing: 2px;
+                    if n.header: HorizontalLayout {
+                        padding-left: 12px;
+                        padding-top: 16px;
+                        height: 46px;
+                        Text {
+                            text: n.title;
+                            font-size: Theme.fs-xs;
+                            font-weight: 700;
+                            letter-spacing: 0.6px;
+                            color: Theme.text3;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                    if !n.header: NavItem {
+                        icon: n.kind == "playlist" ? Icons.list-music : n.kind == "album" ? Icons.disc-3 : n.kind == "artist" ? Icons.users-round : n.kind == "track" ? Icons.music : Icons.library;
+                        text: n.title;
+                        active: App.page == Page.browse && App.br-arg == n.arg;
+                        clicked => { App.navigate(Page.browse, n.arg); }
+                    }
+                }
+                Rectangle { height: 18px; }
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 4px;
+                    height: 30px;
+                    Text {
+                        text: @tr("Playlists");
+                        font-size: Theme.fs-xs;
+                        font-weight: 700;
+                        letter-spacing: 0.6px;
+                        color: Theme.text3;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    if App.plugin-library: IconButton {
+                        icon: Icons.refresh-cw;
+                        size: 26px;
+                        icon-size: 14px;
+                        tooltip: @tr("Refresh plugin playlists");
+                        clicked => { App.plugin-libraries-reload(); }
+                    }
+                    IconButton {
+                        icon: Icons.plus;
+                        size: 26px;
+                        icon-size: 15px;
+                        tooltip: @tr("New playlist");
+                        clicked => { root.new-playlist(); }
+                    }
+                }
                 for p in App.playlists: NavItem {
                     icon: Icons.list-music;
                     text: p.name;
