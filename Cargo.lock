@@ -4193,9 +4193,11 @@ dependencies = [
  "quick-xml 0.42.0",
  "ricercar-audio",
  "ricercar-core",
+ "serde_json",
  "socket2",
  "thiserror 2.0.20",
  "tracing",
+ "url",
 ]
 
 [[package]]

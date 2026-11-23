@@ -8,8 +8,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-const GROUP: Ipv4Addr = Ipv4Addr::new(239, 255, 255, 250);
-const PORT: u16 = 1900;
+pub(crate) const GROUP: Ipv4Addr = Ipv4Addr::new(239, 255, 255, 250);
+pub(crate) const PORT: u16 = 1900;
 const CACHE_SECS: u32 = 1800;
 /// M-SEARCH replies waiting for their delay; more are answered at once
 /// (bounded thread count under a search flood).
@@ -143,7 +143,7 @@ pub enum Scope {
 
 impl Scope {
     /// The interfaces to join, announce on and answer for.
-    fn ifaces(self) -> Vec<Iface> {
+    pub(crate) fn ifaces(self) -> Vec<Iface> {
         match self {
             Scope::All => ifaces(),
             Scope::One(i) => vec![i],

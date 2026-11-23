@@ -84,6 +84,27 @@ struct Res {
     bits: Option<u8>,
 }
 
+/// The `res` that is the file itself: servers that transcode list the
+/// converted versions beside it, flagged `DLNA.ORG_CI=1` (or as raw PCM).
+/// The first original wins; with nothing but conversions, the first.
+fn pick_original(res: &[Res]) -> Option<usize> {
+    let converted = |r: &Res| {
+        let p = r.protocol.as_deref().unwrap_or("");
+        let mut f = p.split(':');
+        let mime = f.nth(2).unwrap_or("").to_ascii_lowercase();
+        p.contains("DLNA.ORG_CI=1") || mime.starts_with("audio/l16")
+    };
+    let http = |r: &Res| {
+        r.protocol
+            .as_deref()
+            .is_none_or(|p| p.starts_with("http-get:"))
+    };
+    res.iter()
+        .position(|r| http(r) && !converted(r))
+        .or_else(|| res.iter().position(http))
+        .or((!res.is_empty()).then_some(0))
+}
+
 fn res_attrs(e: &BytesStart<'_>) -> Res {
     let mut r = Res::default();
     for a in e.attributes().flatten() {
@@ -184,12 +205,15 @@ pub fn parse_didl(uri: &str, meta: &str) -> Option<TrackInfo> {
     if info.artist.is_none() {
         info.artist = artist_any;
     }
-    // The resource that matches the URI we play, else the first one.
+    // The resource that matches the URI we play, else the original one.
     let pick = res
         .iter()
         .position(|r| r.uri == uri)
-        .or((!res.is_empty()).then_some(0));
+        .or_else(|| pick_original(&res));
     if let Some(r) = pick.map(|i| &res[i]) {
+        if info.uri.is_empty() {
+            info.uri = r.uri.clone();
+        }
         if let Some(d) = r.duration.as_deref().and_then(parse_duration) {
             info.duration_ms = d;
         }

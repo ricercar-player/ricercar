@@ -10,17 +10,28 @@
 //!
 //! GENA eventing is driven by Controller events (plus a 1 s tick for the
 //! playback position and library revision).
+//!
+//! The other way round, ricercar is a control point: it finds MediaServers
+//! ([`scan`], browsed through [`server_sources`]) and MediaRenderers
+//! ([`connect_renderer`]: an output that plays the queue on them).
 
 mod avt;
 mod cds;
+mod client;
+mod control;
 pub mod desc;
 mod didl;
+mod disco;
+mod dlna;
 mod events;
+mod gena;
 mod http;
 mod media;
 mod notify;
 mod openhome;
+mod renderer;
 mod soap;
+mod source;
 mod ssdp;
 mod xml;
 
@@ -72,6 +83,75 @@ pub fn interface_unavailable(name: &str) -> std::io::Error {
         std::io::ErrorKind::AddrNotAvailable,
         format!("Interface {name} is not available"),
     )
+}
+
+pub use disco::Device;
+pub use renderer::{Remote, Serve};
+
+/// The scope of an interface setting: the one named, or every interface.
+fn scope_of(interface: &str) -> std::io::Result<ssdp::Scope> {
+    match interface {
+        "" => Ok(ssdp::Scope::All),
+        name => ssdp::named_iface(name)
+            .map(ssdp::Scope::One)
+            .ok_or_else(|| interface_unavailable(name)),
+    }
+}
+
+/// UDNs of ricercar's own devices, kept out of the lists of devices found.
+fn own_udns() -> Vec<String> {
+    ["udn", "udn-server"]
+        .iter()
+        .filter_map(|n| std::fs::read_to_string(config_dir().join(n)).ok())
+        .map(|s| s.trim().to_string())
+        .collect()
+}
+
+/// Search the network (about three seconds) for MediaServers and
+/// MediaRenderers on `interface` (empty: all), and read the descriptions
+/// at the `extra` URLs. ricercar's own devices are left out.
+pub fn scan(interface: &str, extra: &[String]) -> std::io::Result<Vec<Device>> {
+    Ok(disco::discover(
+        scope_of(interface)?,
+        &[disco::MEDIA_SERVER, disco::MEDIA_RENDERER],
+        extra,
+        &own_udns(),
+    ))
+}
+
+/// The servers among `devices` as browsable sources `(id, name, source)`
+/// for the plugin host (`PluginHost::set_builtin`).
+pub fn server_sources(
+    devices: &[Device],
+) -> Vec<(String, String, Arc<dyn ricercar_core::plugin::Builtin>)> {
+    devices
+        .iter()
+        .filter(|d| d.is_server())
+        .filter_map(|d| {
+            let src = source::ServerSource::new(d)?;
+            Some((
+                source::source_id(&d.udn),
+                d.name.clone(),
+                Arc::new(src) as Arc<dyn ricercar_core::plugin::Builtin>,
+            ))
+        })
+        .collect()
+}
+
+/// The output name (`audio.device`) of a renderer.
+pub fn renderer_output(dev: &Device) -> String {
+    format!("upnp:{}", dev.udn)
+}
+
+/// Connect to a renderer as an output: the controller's queue plays on it
+/// (`Controller::set_device_with`). `serve` is the file server of the
+/// running services.
+pub fn connect_renderer(
+    dev: &Device,
+    ctl: &Arc<Controller>,
+    serve: Serve,
+) -> Result<Remote, String> {
+    renderer::connect(dev, ctl, serve, &renderer_output(dev))
 }
 
 /// Exposed for tests and UI integration.
@@ -228,6 +308,9 @@ pub(crate) struct Renderer {
     covers: OnceLock<Option<CoverCache>>,
     active_conns: AtomicUsize,
     conns_by_ip: Mutex<HashMap<IpAddr, usize>>,
+    /// Renderers ricercar plays on: they may fetch library files whatever
+    /// the media server setting says.
+    targets: Arc<Mutex<std::collections::HashSet<IpAddr>>>,
 }
 
 impl Renderer {
@@ -417,6 +500,9 @@ pub struct UpnpOptions {
     /// set, HTTP listens on its IPv4 address only and SSDP joins, announces
     /// and answers on it only.
     pub interface: Option<String>,
+    /// Serve library files to the renderers ricercar plays on, even with
+    /// the media server off (to those renderers only).
+    pub control_point: bool,
 }
 
 /// The running UPnP services. Dropping it stops them too.
@@ -431,6 +517,14 @@ pub struct RendererHandle {
 }
 
 impl RendererHandle {
+    /// What a renderer needs to fetch our files.
+    pub fn serve(&self) -> Serve {
+        Serve {
+            port: self.port,
+            targets: self.renderer.targets.clone(),
+        }
+    }
+
     /// Stop serving: wait for the service threads (and, briefly, for
     /// requests in flight), then announce `ssdp:byebye`. The UDNs are kept
     /// on disk, so a new start is the same device to control points.
@@ -483,6 +577,7 @@ pub fn start_with(
             media_server,
             port: 0,
             interface: None,
+            control_point: false,
         },
     )
 }
@@ -535,6 +630,7 @@ pub fn start(controller: Arc<Controller>, opts: &UpnpOptions) -> std::io::Result
         covers: OnceLock::new(),
         active_conns: AtomicUsize::new(0),
         conns_by_ip: Mutex::new(HashMap::new()),
+        targets: Default::default(),
     });
     renderer.update_counters(&renderer.snap());
 
@@ -705,10 +801,18 @@ fn serve_conn(r: &Renderer, mut stream: TcpStream) {
             .iter()
             .any(|s| route.ends_with(&format!("/{s}")) || route.ends_with(&format!("/{s}.xml")));
     // `/art` serves both devices; everything else belongs to one of them.
-    let active = if server_route {
+    // Renderers we play on fetch files and covers either way.
+    let peer_is_target = stream
+        .peer_addr()
+        .is_ok_and(|a| r.targets.lock().unwrap().contains(&a.ip()));
+    let active = if route == "/art" {
+        r.renderer || r.media_server || peer_is_target
+    } else if route.starts_with("/media/") {
+        r.media_server || peer_is_target
+    } else if server_route {
         r.media_server
     } else {
-        route == "/art" || r.renderer
+        r.renderer
     };
     if !active {
         return http::not_found(&mut stream);

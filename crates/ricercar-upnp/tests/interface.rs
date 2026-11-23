@@ -22,6 +22,7 @@ fn on(interface: &str, port: u16) -> UpnpOptions {
         media_server: true,
         port,
         interface: Some(interface.into()),
+        control_point: false,
     }
 }
 
