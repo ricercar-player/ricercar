@@ -70,7 +70,7 @@ impl DsdMode {
     /// gets PCM.
     pub fn guarded(self, kind: DeviceKind) -> DsdMode {
         match kind {
-            DeviceKind::Virtual => DsdMode::Pcm,
+            DeviceKind::Virtual | DeviceKind::Network => DsdMode::Pcm,
             _ => self,
         }
     }

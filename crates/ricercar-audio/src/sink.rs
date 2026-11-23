@@ -56,6 +56,9 @@ pub fn make_sink(device: &DeviceInfo) -> Box<dyn AudioSink> {
         DeviceKind::Null | DeviceKind::Hardware | DeviceKind::Virtual => {
             Box::new(AlsaSink::new(device.clone()))
         }
+        // Renderers are driven by `spawn_external`; a bare engine on one
+        // (a config naming a renderer that is gone) discards.
+        DeviceKind::Network => Box::new(NullSink::new(device.clone())),
         DeviceKind::File => Box::new(FileSink::new(device.clone())),
     }
 }

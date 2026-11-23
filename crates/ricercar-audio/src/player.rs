@@ -312,6 +312,57 @@ pub fn spawn_player_with_sink(sink: Box<dyn AudioSink>) -> PlayerHandle {
     }
 }
 
+/// The other end of a [`PlayerHandle`] driven from outside the audio
+/// engine (a network renderer): the commands to carry out, and the state
+/// and events to keep up to date.
+pub struct External {
+    pub commands: Receiver<EngineCommand>,
+    pub state: Arc<Mutex<PlayerShared>>,
+    pub hub: Arc<EventHub>,
+    alive: Arc<AtomicBool>,
+}
+
+impl External {
+    /// Mark the handle dead (the renderer is gone).
+    pub fn close(&self) {
+        self.alive.store(false, Ordering::Relaxed);
+    }
+}
+
+/// A handle without an engine behind it: the caller reads `commands` and
+/// reports through `state` and `hub`. `chain` is the signal path shown.
+pub fn spawn_external(chain: ChainInfo) -> (PlayerHandle, External) {
+    let (tx, rx) = crossbeam_channel::unbounded::<EngineCommand>();
+    let hub = Arc::new(EventHub::default());
+    let alive = Arc::new(AtomicBool::new(true));
+    let state = Arc::new(Mutex::new(PlayerShared {
+        status: TransportStatus::Stopped,
+        track_uri: None,
+        next_uri: None,
+        pos_ms: 0,
+        dur_ms: None,
+        seekable: true,
+        chain,
+        gain: GainStage::default(),
+        stream_title: None,
+    }));
+    let ext = External {
+        commands: rx,
+        state: state.clone(),
+        hub: hub.clone(),
+        alive: alive.clone(),
+    };
+    (
+        PlayerHandle {
+            tx,
+            state,
+            hub,
+            alive,
+        },
+        ext,
+    )
+}
+
 /// Clears the alive flag however the engine thread exits; a panic that got
 /// past the engine's own recovery is reported as a stop with an error.
 struct AliveGuard {

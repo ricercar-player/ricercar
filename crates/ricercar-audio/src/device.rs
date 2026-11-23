@@ -26,6 +26,9 @@ pub enum DeviceKind {
     Null,
     /// Sink writing raw container bytes to a file (testing / bit-exact checks).
     File,
+    /// A UPnP renderer on the network (`upnp:<udn>`): the file goes out
+    /// unchanged over HTTP, but decoding and the DAC are the renderer's.
+    Network,
 }
 
 impl DeviceKind {
@@ -44,6 +47,8 @@ pub fn classify(name: &str) -> DeviceKind {
         DeviceKind::Null
     } else if name.starts_with("file:") {
         DeviceKind::File
+    } else if name.starts_with("upnp:") {
+        DeviceKind::Network
     } else if name.starts_with("hw:") {
         DeviceKind::Hardware
     } else {
