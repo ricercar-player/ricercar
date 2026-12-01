@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use ricercar_core::library::{Album, Artist, Track};
 use ricercar_daemon::AppContext;
+use slint::winit_030::WinitWindowAccessor;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::images::{Loader, Lookup, Source};
@@ -635,6 +636,21 @@ pub fn run(args: ricercar_daemon::Args) -> Result<(), Box<dyn std::error::Error>
         tracing::warn!("no signal handler: {e}");
     }
     window.show()?;
+    // The backend may only know the screen and the window size once the
+    // event loop runs; retry shortly after it starts.
+    if !fit_window_to_screen(&window) {
+        let window = window.clone_strong();
+        slint::Timer::single_shot(std::time::Duration::from_millis(50), move || {
+            if !fit_window_to_screen(&window) {
+                // A slow first frame can leave the size unknown a little
+                // longer; try once more.
+                let window = window.clone_strong();
+                slint::Timer::single_shot(std::time::Duration::from_millis(200), move || {
+                    fit_window_to_screen(&window);
+                });
+            }
+        });
+    }
     slint::run_event_loop_until_quit()?;
     let last = keep_state.then(|| current_state(&ui));
     let _ = window.hide();
@@ -863,6 +879,77 @@ pub fn is_x11() -> bool {
     std::env::var_os("WAYLAND_DISPLAY").is_none() && std::env::var_os("DISPLAY").is_some()
 }
 
+/// Fit the window to the desktop: the preferred size, and a size saved on a
+/// larger monitor, must not spill past a 720p screen. All monitors count,
+/// so a window spanning two screens keeps its width. The window only
+/// shrinks, so a deliberately small size is left alone.
+fn fit_window_to_screen(window: &MainWindow) -> bool {
+    // A maximized window already fills the screen; resizing it would only
+    // fight the window manager.
+    if window.window().is_maximized() {
+        return true;
+    }
+    let Some((screen_width, screen_height)) = window
+        .window()
+        .with_winit_window(|w| {
+            let mut monitors = w.available_monitors();
+            let first = monitors
+                .next()
+                .or_else(|| w.current_monitor())
+                .or_else(|| w.primary_monitor())?;
+            let pos = first.position();
+            let size = first.size();
+            let (mut left, mut top) = (pos.x, pos.y);
+            let (mut right, mut bottom) = (pos.x + size.width as i32, pos.y + size.height as i32);
+            for m in monitors {
+                let pos = m.position();
+                let size = m.size();
+                left = left.min(pos.x);
+                top = top.min(pos.y);
+                right = right.max(pos.x + size.width as i32);
+                bottom = bottom.max(pos.y + size.height as i32);
+            }
+            let scale = w.scale_factor() as f32;
+            Some(((right - left) as f32 / scale, (bottom - top) as f32 / scale))
+        })
+        .flatten()
+    else {
+        return false;
+    };
+    let win = window.window();
+    let current = win.size().to_logical(win.scale_factor());
+    // Before the first frame the backend may not know its size yet.
+    if current.width <= 0.0 || current.height <= 0.0 {
+        return false;
+    }
+    let (width, height) =
+        crate::ui_state::fit_size(current.width, current.height, screen_width, screen_height);
+    if (width - current.width).abs() > 0.5 || (height - current.height).abs() > 0.5 {
+        win.set_size(slint::LogicalSize::new(width, height));
+    }
+    window
+        .global::<crate::Theme>()
+        .set_compact(compact_for(width, height));
+    true
+}
+
+/// Below this the sidebar, player bar and now-playing view use their
+/// tighter layout. 720p fits comfortably; 1080p keeps the roomy one.
+fn compact_for(width: f32, height: f32) -> bool {
+    width > 0.0 && height > 0.0 && (width < 1080.0 || height < 800.0)
+}
+
+/// Mirror the window size into `Theme.compact` after a resize.
+fn update_compact(ui: &Ui) {
+    let win = ui.window.window();
+    let size = win.size().to_logical(win.scale_factor());
+    let theme = ui.window.global::<crate::Theme>();
+    let compact = compact_for(size.width, size.height);
+    if theme.get_compact() != compact {
+        theme.set_compact(compact);
+    }
+}
+
 /// Apply the saved interface state (before the window is shown) and return
 /// the page to open.
 fn restore_state(ui: &Rc<Ui>) -> (Page, String) {
@@ -994,6 +1081,15 @@ fn smooth_touchpad(window: &MainWindow) {
                     delta_y: d.y,
                 });
                 EventResult::PreventDefault
+            }
+            // The layout tightens or relaxes with the window size. Slint has
+            // no resize callback; run after it has taken the new size.
+            winit::event::WindowEvent::Resized(_)
+            | winit::event::WindowEvent::ScaleFactorChanged { .. } => {
+                slint::Timer::single_shot(std::time::Duration::ZERO, || {
+                    with_ui(|ui| update_compact(ui))
+                });
+                EventResult::Propagate
             }
             // Back to the window: what changed on the services meanwhile.
             winit::event::WindowEvent::Focused(true) => {

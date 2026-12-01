@@ -19,7 +19,9 @@ export component MainWindow inherits Window {
     preferred-width: 1320px;
     preferred-height: 860px;
     min-width: 960px;
-    min-height: 620px;
+    // The sidebar scrolls its links when short, so a 720p screen at 125 %
+    // scaling still fits.
+    min-height: 480px;
     background: Theme.bg;
     default-font-family: Theme.font;
     default-font-size: Theme.fs-base;

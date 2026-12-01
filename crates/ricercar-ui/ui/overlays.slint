@@ -402,15 +402,18 @@ export component NowPlayingView inherits Rectangle {
     Rectangle { background: @linear-gradient(90deg, #000000b3 0%, #00000080 55%, #000000b3 100%); }
     Rectangle { background: Theme.accent.with-alpha(0.08); }
     TouchArea { }
-    private property <length> cover-size: min(root.height - 190px, root.width * 0.36);
+    // 720p-height windows: a smaller cover and tighter margins leave the
+    // title, the artist and the tabs their room.
+    private property <bool> compact: Theme.compact;
+    private property <length> cover-size: min(root.height - (compact ? 210px : 190px), root.width * (compact ? 0.32 : 0.36));
     HorizontalLayout {
-        padding: 48px;
-        padding-top: 72px;
-        spacing: 56px;
+        padding: compact ? 24px : 48px;
+        padding-top: compact ? 40px : 72px;
+        spacing: compact ? 32px : 56px;
         VerticalLayout {
             width: cover-size;
             alignment: center;
-            spacing: 16px;
+            spacing: compact ? 10px : 16px;
             Cover {
                 width: cover-size;
                 height: cover-size;
@@ -429,16 +432,16 @@ export component NowPlayingView inherits Rectangle {
             Text {
                 text: App.title;
                 font-family: Theme.display;
-                font-size: Theme.fs-2xl;
+                font-size: compact ? Theme.fs-xl : Theme.fs-2xl;
                 font-weight: 800;
                 color: #ffffff;
                 wrap: word-wrap;
-                max-height: 80px;
+                max-height: compact ? 48px : 80px;
                 overflow: elide;
             }
             Text {
                 text: App.artist + (App.album != "" ? " — " + App.album : "");
-                font-size: Theme.fs-lg;
+                font-size: compact ? Theme.fs-md : Theme.fs-lg;
                 color: #ffffffb3;
                 overflow: elide;
             }
