@@ -46,8 +46,10 @@ component NavItem inherits Rectangle {
     in property <string> trailing;
     // count shown as an accent pill (0: none)
     in property <int> badge;
+    // 720p-height windows: a shorter row keeps the sidebar in view.
+    in property <bool> compact;
     callback clicked();
-    height: 36px;
+    height: compact ? 30px : 36px;
     border-radius: Theme.r-md;
     background: active ? Theme.selected : ta.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.quick; }
@@ -127,27 +129,30 @@ export component Sidebar inherits Rectangle {
     callback focus-search();
     callback new-playlist();
     width: App.sidebar-width;
+    // 720p-height windows: tighter rows and padding leave room for the
+    // playlists and keep the bottom items (Settings) on screen.
+    private property <bool> compact: Theme.compact;
     background: Theme.panel;
     public function focus-search-field() {
         search.focus-field();
     }
     VerticalLayout {
-        padding: 12px;
-        padding-top: 18px;
-        spacing: 2px;
+        padding: compact ? 8px : 12px;
+        padding-top: compact ? 10px : 18px;
+        spacing: compact ? 1px : 2px;
         HorizontalLayout {
             padding-left: 10px;
-            padding-bottom: 14px;
+            padding-bottom: compact ? 6px : 14px;
             spacing: 10px;
             Image {
-                width: 26px;
-                height: 26px;
+                width: compact ? 22px : 26px;
+                height: compact ? 22px : 26px;
                 source: @image-url("../../../dist/ricercar.svg");
             }
             Text {
                 text: "ricercar";
                 font-family: Theme.display;
-                font-size: 21px;
+                font-size: compact ? 18px : 21px;
                 font-weight: 800;
                 letter-spacing: -0.4px;
                 color: Theme.text;
@@ -170,122 +175,135 @@ export component Sidebar inherits Rectangle {
                 App.search("");
             }
         }
-        Rectangle { height: 14px; }
-        NavItem {
-            icon: Icons.house;
-            text: @tr("Home");
-            active: App.page == Page.home;
-            clicked => { App.navigate(Page.home, ""); }
-        }
-        NavItem {
-            icon: Icons.disc-3;
-            text: @tr("Albums");
-            active: App.page == Page.albums || App.page == Page.album;
-            clicked => { App.navigate(Page.albums, ""); }
-        }
-        NavItem {
-            icon: Icons.users-round;
-            text: @tr("Artists");
-            active: App.page == Page.artists || App.page == Page.artist;
-            clicked => { App.navigate(Page.artists, ""); }
-        }
-        NavItem {
-            icon: Icons.music;
-            text: @tr("Tracks");
-            active: App.page == Page.tracks;
-            clicked => { App.navigate(Page.tracks, ""); }
-        }
-        NavItem {
-            icon: Icons.tag;
-            text: @tr("Genres");
-            active: App.page == Page.genres || App.page == Page.genre;
-            clicked => { App.navigate(Page.genres, ""); }
-        }
-        NavItem {
-            icon: Icons.feather;
-            text: @tr("Composers");
-            active: App.page == Page.composers || App.page == Page.composer;
-            clicked => { App.navigate(Page.composers, ""); }
-        }
-        NavItem {
-            icon: Icons.heart;
-            text: @tr("Favorites");
-            active: App.page == Page.favorites;
-            clicked => { App.navigate(Page.favorites, ""); }
-        }
-        NavItem {
-            icon: Icons.radio;
-            text: @tr("Radio");
-            active: App.page == Page.radio;
-            clicked => { App.navigate(Page.radio, ""); }
-        }
-        NavItem {
-            icon: Icons.puzzle;
-            text: @tr("Plugins");
-            badge: App.plugin-updates;
-            accessible-description: App.plugin-updates > 0 ? @tr("{n} update available" | "{n} updates available" % App.plugin-updates) : "";
-            active: App.page == Page.plugins;
-            clicked => { App.navigate(Page.plugins, ""); }
-        }
-        // Sections of each signed-in plugin, under its name.
-        for n in App.plugin-nav: VerticalLayout {
-            spacing: 2px;
-            if n.header: HorizontalLayout {
-                padding-left: 12px;
-                padding-top: 16px;
-                height: 46px;
-                Text {
-                    text: n.title;
-                    font-size: Theme.fs-xs;
-                    font-weight: 700;
-                    letter-spacing: 0.6px;
-                    color: Theme.text3;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
-            }
-            if !n.header: NavItem {
-                icon: n.kind == "playlist" ? Icons.list-music : n.kind == "album" ? Icons.disc-3 : n.kind == "artist" ? Icons.users-round : n.kind == "track" ? Icons.music : Icons.library;
-                text: n.title;
-                active: App.page == Page.browse && App.br-arg == n.arg;
-                clicked => { App.navigate(Page.browse, n.arg); }
-            }
-        }
-        Rectangle { height: 18px; }
-        HorizontalLayout {
-            padding-left: 12px;
-            padding-right: 4px;
-            height: 30px;
-            Text {
-                text: @tr("Playlists");
-                font-size: Theme.fs-xs;
-                font-weight: 700;
-                letter-spacing: 0.6px;
-                color: Theme.text3;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            if App.plugin-library: IconButton {
-                icon: Icons.refresh-cw;
-                size: 26px;
-                icon-size: 14px;
-                tooltip: @tr("Refresh plugin playlists");
-                clicked => { App.plugin-libraries-reload(); }
-            }
-            IconButton {
-                icon: Icons.plus;
-                size: 26px;
-                icon-size: 15px;
-                tooltip: @tr("New playlist");
-                clicked => { root.new-playlist(); }
-            }
-        }
+        Rectangle { height: compact ? 6px : 14px; }
+        // On short windows the links scroll together as one block; the
+        // update notice, the scan status and Settings stay pinned below.
         ScrollView {
             vertical-stretch: 1;
             VerticalLayout {
-                spacing: 2px;
+                spacing: compact ? 1px : 2px;
                 alignment: start;
+                NavItem {
+                    compact: root.compact;
+                    icon: Icons.house;
+                    text: @tr("Home");
+                    active: App.page == Page.home;
+                    clicked => { App.navigate(Page.home, ""); }
+                }
+                NavItem {
+                    compact: root.compact;
+                    icon: Icons.disc-3;
+                    text: @tr("Albums");
+                    active: App.page == Page.albums || App.page == Page.album;
+                    clicked => { App.navigate(Page.albums, ""); }
+                }
+                NavItem {
+                    compact: root.compact;
+                    icon: Icons.users-round;
+                    text: @tr("Artists");
+                    active: App.page == Page.artists || App.page == Page.artist;
+                    clicked => { App.navigate(Page.artists, ""); }
+                }
+                NavItem {
+                    compact: root.compact;
+                    icon: Icons.music;
+                    text: @tr("Tracks");
+                    active: App.page == Page.tracks;
+                    clicked => { App.navigate(Page.tracks, ""); }
+                }
+                NavItem {
+                    compact: root.compact;
+                    icon: Icons.tag;
+                    text: @tr("Genres");
+                    active: App.page == Page.genres || App.page == Page.genre;
+                    clicked => { App.navigate(Page.genres, ""); }
+                }
+                NavItem {
+                    compact: root.compact;
+                    icon: Icons.feather;
+                    text: @tr("Composers");
+                    active: App.page == Page.composers || App.page == Page.composer;
+                    clicked => { App.navigate(Page.composers, ""); }
+                }
+                NavItem {
+                    compact: root.compact;
+                    icon: Icons.heart;
+                    text: @tr("Favorites");
+                    active: App.page == Page.favorites;
+                    clicked => { App.navigate(Page.favorites, ""); }
+                }
+                NavItem {
+                    compact: root.compact;
+                    icon: Icons.radio;
+                    text: @tr("Radio");
+                    active: App.page == Page.radio;
+                    clicked => { App.navigate(Page.radio, ""); }
+                }
+                NavItem {
+                    compact: root.compact;
+                    icon: Icons.puzzle;
+                    text: @tr("Plugins");
+                    badge: App.plugin-updates;
+                    accessible-description: App.plugin-updates > 0 ? @tr("{n} update available" | "{n} updates available" % App.plugin-updates) : "";
+                    active: App.page == Page.plugins;
+                    clicked => { App.navigate(Page.plugins, ""); }
+                }
+                // Sections of each signed-in plugin, under its name.
+                for n in App.plugin-nav: VerticalLayout {
+                    spacing: compact ? 1px : 2px;
+                    if n.header: HorizontalLayout {
+                        padding-left: 12px;
+                        padding-top: compact ? 8px : 16px;
+                        height: compact ? 32px : 46px;
+                        Text {
+                            text: n.title;
+                            font-size: Theme.fs-xs;
+                            font-weight: 700;
+                            letter-spacing: 0.6px;
+                            color: Theme.text3;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                    if !n.header: NavItem {
+                        compact: root.compact;
+                        icon: n.kind == "playlist" ? Icons.list-music : n.kind == "album" ? Icons.disc-3 : n.kind == "artist" ? Icons.users-round : n.kind == "track" ? Icons.music : Icons.library;
+                        text: n.title;
+                        active: App.page == Page.browse && App.br-arg == n.arg;
+                        clicked => { App.navigate(Page.browse, n.arg); }
+                    }
+                }
+                Rectangle { height: compact ? 8px : 18px; }
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 4px;
+                    height: compact ? 28px : 30px;
+                    Text {
+                        text: @tr("Playlists");
+                        font-size: Theme.fs-xs;
+                        font-weight: 700;
+                        letter-spacing: 0.6px;
+                        color: Theme.text3;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    if App.plugin-library: IconButton {
+                        icon: Icons.refresh-cw;
+                        size: 26px;
+                        icon-size: 14px;
+                        tooltip: @tr("Refresh plugin playlists");
+                        clicked => { App.plugin-libraries-reload(); }
+                    }
+                    IconButton {
+                        icon: Icons.plus;
+                        size: 26px;
+                        icon-size: 15px;
+                        tooltip: @tr("New playlist");
+                        clicked => { root.new-playlist(); }
+                    }
+                }
                 for p in App.playlists: NavItem {
+                    compact: root.compact;
                     icon: Icons.list-music;
                     text: p.name;
                     trailing: p.tracks;
@@ -293,6 +311,7 @@ export component Sidebar inherits Rectangle {
                     clicked => { App.navigate(Page.playlist, p.id); }
                 }
                 for p in App.plugin-playlists: NavItem {
+                    compact: root.compact;
                     icon: Icons.list-music;
                     text: p.title;
                     trailing: p.source;
@@ -311,7 +330,7 @@ export component Sidebar inherits Rectangle {
             border-radius: Theme.r-md;
             background: ut.has-hover ? Theme.hover : Theme.raised;
             HorizontalLayout {
-                padding: 10px;
+                padding: compact ? 6px : 10px;
                 padding-right: 4px;
                 spacing: 8px;
                 Icon { y: (parent.height - self.height) / 2; source: Icons.download; size: 14px; tint: Theme.accent; }
@@ -325,7 +344,7 @@ export component Sidebar inherits Rectangle {
                         color: Theme.text;
                         wrap: word-wrap;
                     }
-                    Text { text: App.update-direct ? @tr("Update now") : @tr("What's new"); font-size: Theme.fs-xs; color: Theme.accent; }
+                    if !root.compact: Text { text: App.update-direct ? @tr("Update now") : @tr("What's new"); font-size: Theme.fs-xs; color: Theme.accent; }
                 }
             }
             ut := TouchArea {
@@ -343,7 +362,7 @@ export component Sidebar inherits Rectangle {
             }
         }
         if App.scanning: HorizontalLayout {
-            padding: 10px;
+            padding: compact ? 6px : 10px;
             spacing: 8px;
             Icon { y: (parent.height - self.height) / 2; source: Icons.refresh-cw; size: 14px; tint: Theme.text3; }
             Text {
@@ -354,6 +373,7 @@ export component Sidebar inherits Rectangle {
             }
         }
         NavItem {
+            compact: root.compact;
             icon: Icons.settings;
             text: @tr("Settings");
             active: App.page == Page.settings;
@@ -457,6 +477,7 @@ export component ChainPanel inherits Rectangle {
 
 // Disabled, not hidden, while the volume is fixed (Settings → Audio output).
 component VolumeControl inherits HorizontalLayout {
+    in property <bool> compact;
     spacing: 4px;
     IconButton {
         y: (parent.height - self.height) / 2;
@@ -467,7 +488,7 @@ component VolumeControl inherits HorizontalLayout {
     }
     SeekBar {
         y: (parent.height - self.height) / 2;
-        width: 96px;
+        width: compact ? 64px : 96px;
         enabled: !App.fixed-volume;
         label: App.fixed-volume ? @tr("Volume fixed at 100 % (Settings → Audio output)") : @tr("Volume");
         value: App.fixed-volume ? 1 : App.muted ? 0 : App.volume;
@@ -480,6 +501,8 @@ component VolumeControl inherits HorizontalLayout {
 export component PlayerBar inherits Rectangle {
     callback show-chain(length, length);
     height: 100px;
+    // Narrow windows: a slimmer transport and volume keep the bar centred.
+    private property <bool> compact: Theme.compact;
     background: Theme.panel;
     Rectangle { height: 1px; y: 0; background: Theme.line; }
     private property <int> shown-pos: App.pos-ms;
@@ -490,16 +513,16 @@ export component PlayerBar inherits Rectangle {
         m + ":" + (sec < 10 ? "0" : "") + sec
     }
     HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 16px;
-        spacing: 16px;
+        padding-left: compact ? 12px : 16px;
+        padding-right: compact ? 12px : 16px;
+        spacing: compact ? 10px : 16px;
         // ---- now playing (sides start from zero and stretch equally, so the
         // transport stays centred whatever the title length)
         HorizontalLayout {
-            min-width: 180px;
+            min-width: compact ? 140px : 180px;
             preferred-width: 0px;
             horizontal-stretch: 1;
-            spacing: 14px;
+            spacing: compact ? 10px : 14px;
             alignment: start;
             Cover {
                 y: (parent.height - self.height) / 2;
@@ -565,7 +588,7 @@ export component PlayerBar inherits Rectangle {
         }
         // ---- transport
         VerticalLayout {
-            width: 520px;
+            width: compact ? 430px : 520px;
             alignment: center;
             spacing: 4px;
             HorizontalLayout {
@@ -705,7 +728,7 @@ export component PlayerBar inherits Rectangle {
                             Text {
                                 text: hop.value;
                                 // long device names are cut, not spilled
-                                max-width: 220px;
+                                max-width: root.compact ? 110px : 220px;
                                 overflow: elide;
                                 font-size: Theme.fs-xs;
                                 font-weight: i == 0 ? 700 : 500;
@@ -723,7 +746,7 @@ export component PlayerBar inherits Rectangle {
         }
         // ---- tools
         HorizontalLayout {
-            min-width: 180px;
+            min-width: compact ? 150px : 180px;
             preferred-width: 0px;
             horizontal-stretch: 1;
             alignment: end;
@@ -761,7 +784,7 @@ export component PlayerBar inherits Rectangle {
                     }
                 }
             }
-            VolumeControl { }
+            VolumeControl { compact: root.compact; }
         }
     }
 }
