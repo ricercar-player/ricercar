@@ -315,6 +315,7 @@
 "Playlist deleted": "プレイリストを削除しました",
 "Only tracks from the same service can go to this playlist": "このプレイリストには同じサービスの曲しか追加できません",
 "This track cannot be changed in the playlist": "この曲はプレイリスト内で変更できません",
+"This track cannot be added to a playlist": "この曲はプレイリストに追加できません",
 "Playlist exported to": "プレイリストの書き出し先:",
 "Playlist imported": "プレイリストを読み込みました",
 "Could not open the file": "ファイルを開けませんでした",

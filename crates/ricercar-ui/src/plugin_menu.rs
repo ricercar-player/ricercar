@@ -12,7 +12,9 @@ use std::rc::Rc;
 
 use ricercar_core::TrackInfo;
 use ricercar_core::library::Track;
-use ricercar_core::plugin::{ActionKind, Item, ItemKind, TRACKS_MAX, parse_plugin_uri, plugin_uri};
+use ricercar_core::plugin::{
+    ActionKind, Item, ItemKind, TRACKS_MAX, is_plugin_uri, parse_plugin_uri, plugin_uri,
+};
 use ricercar_core::{EnqueueAt, PlayContext};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
@@ -148,7 +150,43 @@ pub fn album_links(id: &str, it: &Item) -> (String, String) {
     (artist, label)
 }
 
-/// A queue entry's menu: "Go to album", "Go to artist", "Remove".
+/// A queue entry as a playlist track. Library files keep their path (that is
+/// what a playlist stores). Plugin tracks use the saved `plugin://` metadata.
+/// A stream with neither — internet radio — cannot be saved.
+pub fn track_from_queue_info(info: &TrackInfo) -> Option<Track> {
+    if is_plugin_uri(&info.uri) {
+        return Some(Track::from_info(info));
+    }
+    let path = info.path.clone().filter(|p| !p.is_empty())?;
+    Some(Track {
+        path,
+        uri: info.uri.clone(),
+        title: info.title.clone(),
+        artist: info.artist.clone(),
+        album_artist: info.album_artist.clone(),
+        album: info.album.clone(),
+        album_id: info.album_id.clone().unwrap_or_default(),
+        track: info.track_no,
+        year: info.year,
+        genre: info.genre.clone(),
+        duration_ms: info.duration_ms,
+        sample_rate: info.sample_rate,
+        bits: info.bits,
+        codec: info.codec.clone(),
+        rg_track_gain: info.rg_track_gain,
+        rg_track_peak: info.rg_track_peak,
+        rg_album_gain: info.rg_album_gain,
+        rg_album_peak: info.rg_album_peak,
+        mb_album_id: info.mb_album_id.clone(),
+        art: info.cover.clone(),
+        album_ref: info.album_ref.clone(),
+        artist_ref: info.artist_ref.clone(),
+        ..Default::default()
+    })
+}
+
+/// A queue entry's menu: "Go to album", "Go to artist", "Add to playlist",
+/// "Remove". `TrackMenu.index` is the entry id, not a row in a track list.
 pub fn queue_action(ui: &Rc<Ui>, entry: u64, action: &str) {
     let info = {
         let st = ui.ctx.ctl.lock();
@@ -168,6 +206,12 @@ pub fn queue_action(ui: &Rc<Ui>, entry: u64, action: &str) {
             }
         }
         "remove" => ui.ctx.ctl.remove_ids(&[entry]),
+        a if a.starts_with("pl:") => match track_from_queue_info(&info) {
+            Some(track) => {
+                crate::views::add_to_playlist(ui, &a[3..], std::slice::from_ref(&track));
+            }
+            None => ui.toast(t("This track cannot be added to a playlist"), true),
+        },
         _ => {}
     }
 }
@@ -396,5 +440,44 @@ mod tests {
             MenuKind::LocalPlaylist(12)
         );
         assert_eq!(menu_kind("0123abcd"), MenuKind::LocalAlbum);
+    }
+
+    #[test]
+    fn a_queue_entry_becomes_the_track_a_playlist_stores() {
+        let file = TrackInfo {
+            uri: "file:///music/a.flac".into(),
+            path: Some("/music/a.flac".into()),
+            title: "Opening".into(),
+            album_id: Some("alb".into()),
+            ..Default::default()
+        };
+        let stored = track_from_queue_info(&file).expect("a file");
+        assert!(!stored.is_plugin());
+        assert_eq!(stored.path, "/music/a.flac");
+        // Playlists keep the filesystem path, not the file URI.
+        assert_eq!(
+            TrackInfo::from(&stored).path.as_deref(),
+            Some("/music/a.flac")
+        );
+
+        let plugin = TrackInfo {
+            uri: "plugin://demo/track%2F1".into(),
+            title: "Opening".into(),
+            album_ref: Some("album/1".into()),
+            ..Default::default()
+        };
+        let stored = track_from_queue_info(&plugin).expect("a plugin track");
+        assert!(stored.is_plugin());
+        let back = TrackInfo::from(&stored);
+        assert_eq!(back.uri, plugin.uri);
+        assert_eq!(back.album_ref.as_deref(), Some("album/1"));
+
+        let radio = TrackInfo {
+            uri: "https://radio.example/stream".into(),
+            title: "Night".into(),
+            live: true,
+            ..Default::default()
+        };
+        assert!(track_from_queue_info(&radio).is_none());
     }
 }
