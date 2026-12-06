@@ -1303,11 +1303,43 @@ fn track_source(tr: &Track) -> Option<String> {
     ricercar_core::plugin::parse_plugin_uri(&tr.path).map(|(id, _)| id)
 }
 
+/// The track under the open menu. A queue entry's index is its id.
+fn menu_track(ui: &Ui) -> Option<Track> {
+    let menu = ui.window.global::<crate::TrackMenu>();
+    let list = menu.get_list().to_string();
+    let index = menu.get_index().max(0);
+    if list == "queue" {
+        let st = ui.ctx.ctl.lock();
+        return st
+            .queue
+            .iter()
+            .find(|q| q.id == index as u64)
+            .and_then(|q| crate::plugin_menu::track_from_queue_info(&q.info));
+    }
+    crate::views::list_tracks(ui, &list)
+        .get(index as usize)
+        .cloned()
+}
+
+/// Where a queue entry may be copied: its plugin, or a local playlist
+/// (`None`) for a file or a stream. A missing entry is treated as local.
+/// An empty source list would fit every plugin playlist.
+fn queue_entry_source(ui: &Ui, id: u64) -> Vec<Option<String>> {
+    let st = ui.ctx.ctl.lock();
+    match st.queue.iter().find(|q| q.id == id) {
+        Some(q) => {
+            vec![ricercar_core::plugin::parse_plugin_uri(&q.info.uri).map(|(plugin, _)| plugin)]
+        }
+        None => vec![None],
+    }
+}
+
 /// Sources of what the menu acts on: `what` 0 nothing (the sidebar's
 /// button), 1 the menu's track, 2 the menu's album or plugin card.
 fn menu_sources(ui: &Ui, what: i32) -> Vec<Option<String>> {
     let menu = ui.window.global::<crate::TrackMenu>();
     match what {
+        1 if menu.get_list() == "queue" => queue_entry_source(ui, menu.get_index().max(0) as u64),
         1 => crate::views::list_tracks(ui, &menu.get_list())
             .get(menu.get_index().max(0) as usize)
             .map(|tr| vec![track_source(tr)])
@@ -1449,13 +1481,7 @@ pub fn create_playlist(ui: &Ui, location: i32, name: &str, pending: i32) {
         return;
     };
     let menu = ui.window.global::<crate::TrackMenu>();
-    let track = (pending == 1)
-        .then(|| {
-            crate::views::list_tracks(ui, &menu.get_list())
-                .get(menu.get_index().max(0) as usize)
-                .cloned()
-        })
-        .flatten();
+    let track = (pending == 1).then(|| menu_track(ui)).flatten();
     let album = (pending == 2).then(|| menu.get_album_id().to_string());
     let (h, name) = (host(ui), name.trim().to_string());
     std::thread::spawn(move || {
