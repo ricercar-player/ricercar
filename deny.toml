@@ -11,6 +11,11 @@ ignore = [
     { id = "RUSTSEC-2024-0436", reason = "paste: unmaintained notice only; transitive of transitive" },
     # font parser behind slint's software text renderer; no fix available upstream yet
     { id = "RUSTSEC-2026-0192", reason = "ttf-parser: unmaintained notice only; slint pins it" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono: unmaintained notice only; slint depends on it" },
+    { id = "RUSTSEC-2026-0441", reason = "pin-utils: unmaintained notice only; build dependency of slint" },
+    { id = "RUSTSEC-2026-0370", reason = "zvariant: unmaintained notice only; part of zbus 5" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names: unmaintained notice only; part of zbus 5" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: unmaintained notice only; part of zbus 5" },
 ]
 
 [licenses]

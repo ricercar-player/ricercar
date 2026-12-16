@@ -10,6 +10,7 @@ repository = "https://github.com/ricercar-player/ricercar"
 readme = "../../README.md"
 
 [dependencies]
+async-io = "2.6"
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 ctrlc = { version = "3.5.2", features = ["termination"] }
 ksni = { version = "0.3.6", default-features = false, features = ["blocking", "async-io"] }
@@ -26,9 +27,14 @@ slint = { version = "1.18.1", features = ["unstable-winit-030"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true
 ureq = "2.12"
+# winit's own versions, to read the tablets on its connection (tablet.rs).
+wayland-client = { version = "0.31.15", features = ["system"] }
+wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
 zbus = "5.19.0"
 
 [dev-dependencies]
+wayland-protocols = { version = "0.32.13", features = ["server"] }
+wayland-server = "0.31"
 tempfile = "3.27.0"
 
 [build-dependencies]

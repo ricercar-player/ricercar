@@ -201,6 +201,9 @@ fn io_err(host: &str, e: io::Error) -> AudioError {
     }
 }
 
+// ring is deprecated for its lack of post-quantum key exchange; the provider
+// that has it needs a C toolchain.
+#[allow(deprecated)]
 fn tls_config() -> Arc<rustls::ClientConfig> {
     static CONFIG: OnceLock<Arc<rustls::ClientConfig>> = OnceLock::new();
     CONFIG

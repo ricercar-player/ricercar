@@ -14,7 +14,7 @@ notify = "8.2.0"
 rayon = "1.12.0"
 ring = "0.17"
 ricercar-audio.workspace = true
-rusqlite = { version = "0.40.2", features = ["bundled"] }
+rusqlite = { version = "0.41", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 thiserror.workspace = true
