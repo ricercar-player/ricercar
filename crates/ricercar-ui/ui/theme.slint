@@ -37,6 +37,11 @@ export global Theme {
     out property <color> bad: dark ? #ef5f5f : #c9302c;
     out property <color> hires: dark ? #f0cf8a : #93620c;
 
+    // Set by the window on narrow or short screens (720p): the chrome
+    // tightens its rows and margins. Kept out of Slint bindings so the
+    // layout does not feed back into itself.
+    in-out property <bool> compact: false;
+
     out property <string> font: "Inter";
     out property <string> display: "Inter Display";
 

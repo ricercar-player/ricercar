@@ -211,6 +211,19 @@ pub fn usable_size(w: &WindowState) -> Option<(f32, f32)> {
     (ok(w.width) && ok(w.height)).then_some((w.width, w.height))
 }
 
+/// Room kept around the window for desktop panels and window decorations
+/// when it is fitted to the screen.
+const SCREEN_MARGIN_X: f32 = 48.0;
+const SCREEN_MARGIN_Y: f32 = 80.0;
+
+/// Shrink a window to the screen it opens on. A default size, or one saved
+/// on a bigger monitor, must not open taller or wider than a 720p screen.
+pub fn fit_size(width: f32, height: f32, screen_width: f32, screen_height: f32) -> (f32, f32) {
+    let max_width = (screen_width - SCREEN_MARGIN_X).max(1.0);
+    let max_height = (screen_height - SCREEN_MARGIN_Y).max(1.0);
+    (width.min(max_width), height.min(max_height))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -366,5 +379,17 @@ mod tests {
         assert_eq!(usable_size(&w(1600.0, 1000.0)), Some((1600.0, 1000.0)));
         assert_eq!(usable_size(&w(0.0, 1000.0)), None);
         assert_eq!(usable_size(&w(f32::NAN, 900.0)), None);
+    }
+
+    #[test]
+    fn a_window_fits_a_720p_screen() {
+        // The default 1320x860 leaves room for a title bar and a panel.
+        assert_eq!(fit_size(1320.0, 860.0, 1280.0, 720.0), (1232.0, 640.0));
+        // 720p at 125 % scaling: 1024x576 logical.
+        assert_eq!(fit_size(1320.0, 860.0, 1024.0, 576.0), (976.0, 496.0));
+        assert_eq!(fit_size(1320.0, 860.0, 1440.0, 900.0), (1320.0, 820.0));
+        // Nothing grows on a large screen or when the user kept it small.
+        assert_eq!(fit_size(1320.0, 860.0, 1920.0, 1080.0), (1320.0, 860.0));
+        assert_eq!(fit_size(800.0, 500.0, 1280.0, 720.0), (800.0, 500.0));
     }
 }
