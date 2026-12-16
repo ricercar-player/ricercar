@@ -178,11 +178,17 @@ fn read_chunked(s: &mut impl Read, mut pending: Vec<u8>) -> io::Result<Vec<u8>> 
             if n == 0 {
                 return Err(bad("truncated chunked body"));
             }
+            if pending.len() - pos > MAX_HEAD {
+                return Err(bad("bad chunk size"));
+            }
             pending.extend_from_slice(&tmp[..n]);
         };
         let size_text = String::from_utf8_lossy(&pending[pos..line_end]).into_owned();
         let size = usize::from_str_radix(size_text.split(';').next().unwrap_or("").trim(), 16)
             .map_err(|_| bad("bad chunk size"))?;
+        if size > MAX_BODY {
+            return Err(bad("body too large"));
+        }
         pos = line_end + 2;
         if size == 0 {
             return Ok(out);

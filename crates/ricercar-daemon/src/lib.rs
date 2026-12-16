@@ -425,7 +425,7 @@ pub fn startup(args: Args, hooks: Hooks) -> Result<AppContext, Box<dyn std::erro
         status: RwLock::new(NetworkStatus::Off),
         rev: AtomicU64::new(0),
         applied: Mutex::new(None),
-        last_port: Default::default(),
+        last_port: ricercar_upnp::HTTP_PORT.into(),
         disabled: args.no_upnp,
     });
     network.apply(&ctl, &cfg.network);

@@ -163,6 +163,8 @@ impl Discovery {
                 next.push((d.clone(), missed + 1));
             }
         }
+        // Answers come in any order: the same devices are the same list.
+        next.sort_by_key(|(d, _)| (d.name.to_lowercase(), d.udn.clone()));
         let after: Vec<Device> = next.iter().map(|(d, _)| d.clone()).collect();
         *list = next;
         before != after

@@ -4,6 +4,7 @@
 
 use std::collections::HashSet;
 use std::net::{IpAddr, Ipv4Addr, UdpSocket};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
@@ -19,6 +20,12 @@ use crate::media;
 
 /// How often the renderer is asked where it is.
 const POLL: Duration = Duration::from_secs(1);
+/// How long a renderer may take to ask for a library file.
+const FETCH_TIMEOUT: Duration = Duration::from_secs(8);
+/// How long a renderer may stay silent while it plays.
+const LOST_AFTER: Duration = Duration::from_secs(20);
+/// Stopped with more than this left to play: someone stopped it.
+const END_MARGIN_MS: u64 = 10_000;
 /// Longest wait between `Play` and the first sound.
 const START_TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -28,6 +35,8 @@ const START_TIMEOUT: Duration = Duration::from_secs(20);
 pub struct Serve {
     pub port: u16,
     pub targets: Arc<Mutex<HashSet<IpAddr>>>,
+    /// Set once a library file has been asked for.
+    pub reached: Arc<AtomicBool>,
 }
 
 /// A connected renderer: the output handle for the controller, and the
@@ -83,6 +92,8 @@ fn local_ip_for(bind: Option<Ipv4Addr>, host: &str) -> Option<Ipv4Addr> {
 
 /// What is sent to the renderer for an item.
 struct Plan {
+    /// Served by us, not by a server on the network.
+    library: bool,
     url: String,
     didl: String,
     format: Option<PcmFormat>,
@@ -95,6 +106,32 @@ struct Cur {
     starting: Option<Instant>,
     /// Consecutive polls that found the renderer stopped.
     stopped: u8,
+    /// When it was handed over.
+    since: Instant,
+    /// Set while the renderer does not answer.
+    silent: Option<Instant>,
+    /// Last (position, duration) seen while it played.
+    at: Option<(u64, u64)>,
+}
+
+impl Cur {
+    fn new(uri: String, plan: Plan) -> Cur {
+        Cur {
+            uri,
+            plan,
+            starting: Some(Instant::now()),
+            stopped: 0,
+            since: Instant::now(),
+            silent: None,
+            at: None,
+        }
+    }
+
+    /// The renderer stopped well before the end: its own remote did it.
+    fn cut_short(&self) -> bool {
+        self.at
+            .is_some_and(|(pos, dur)| dur > 0 && pos + END_MARGIN_MS < dur)
+    }
 }
 
 struct Armed {
@@ -144,6 +181,7 @@ pub fn connect(
     if let Ok(ip) = host.parse::<IpAddr>() {
         serve.targets.lock().unwrap().insert(ip);
     }
+    serve.reached.store(false, Ordering::Relaxed);
     let sink = dev
         .service(CONNECTION_MANAGER)
         .and_then(|cm| control::call(dev.via, cm, "GetProtocolInfo", &[]).ok())
@@ -334,7 +372,12 @@ impl Driver {
             }),
             _ => None,
         };
-        Ok(Plan { url, didl, format })
+        Ok(Plan {
+            library: library.is_some(),
+            url,
+            didl,
+            format,
+        })
     }
 
     fn load(&mut self, uri: String) {
@@ -367,17 +410,18 @@ impl Driver {
             waiting: true,
         });
         self.ext.state.lock().unwrap().track_uri = Some(uri.clone());
-        self.cur = Some(Cur {
-            uri,
-            plan,
-            starting: Some(Instant::now()),
-            stopped: 0,
-        });
+        self.cur = Some(Cur::new(uri, plan));
         self.next_poll = Instant::now() + Duration::from_millis(300);
     }
 
     fn enqueue(&mut self, uri: String) {
-        self.next = None;
+        // The queue changed: the renderer forgets the track handed over.
+        if self.next.take().is_some() && !self.no_next {
+            let _ = self.avt(
+                "SetNextAVTransportURI",
+                &[("NextURI", ""), ("NextURIMetaData", "")],
+            );
+        }
         self.refused_next = None;
         if uri.is_empty() || self.cur.is_none() {
             return;
@@ -495,14 +539,20 @@ impl Driver {
 
     /// The renderer's own idea of where it is, from a poll.
     fn poll(&mut self) {
-        let Some(cur) = &self.cur else { return };
+        if self.cur.is_none() {
+            return;
+        }
         let state = self
             .avt("GetTransportInfo", &[])
             .map(|o| control::out(&o, "CurrentTransportState").to_string());
         let pos = self.avt("GetPositionInfo", &[]).ok();
         let Ok(state) = state else {
             // Unreachable for a moment: wait, then give up on it.
-            if cur.starting.is_some_and(|t| t.elapsed() > START_TIMEOUT) {
+            let silent = self
+                .cur
+                .as_mut()
+                .map(|c| c.silent.get_or_insert_with(Instant::now));
+            if silent.is_some_and(|t| t.elapsed() > LOST_AFTER) {
                 self.error(format!("{} does not answer", self.name), None);
                 self.stop();
             }
@@ -530,14 +580,23 @@ impl Driver {
                     reason: EndReason::Finished,
                 });
             }
-            self.cur = Some(Cur {
-                uri: n.uri,
-                plan: n.plan,
-                starting: Some(Instant::now()),
-                stopped: 0,
-            });
+            self.cur = Some(Cur::new(n.uri, n.plan));
         }
         let Some(cur) = self.cur.as_mut() else { return };
+        cur.silent = None;
+        // It may well say it plays a file it never got.
+        if cur.plan.library
+            && cur.since.elapsed() > FETCH_TIMEOUT
+            && !self.serve.reached.load(Ordering::Relaxed)
+        {
+            let uri = cur.uri.clone();
+            let m = format!(
+                "{} cannot fetch files from ricercar: let TCP port {} through the firewall",
+                self.name, self.serve.port
+            );
+            self.error(m, Some(uri));
+            return self.stop();
+        }
         if let Some(t) = cur.starting {
             if playing {
                 cur.starting = None;
@@ -551,6 +610,9 @@ impl Driver {
                 self.stop();
             }
             return;
+        }
+        if let Some(ms) = rel.filter(|_| playing) {
+            cur.at = Some((ms, dur.unwrap_or(0)));
         }
         match state.as_str() {
             "PLAYING" => {
@@ -566,8 +628,12 @@ impl Driver {
                 // Stopped twice in a row: the track ended (a stop in the
                 // middle of a gapless hand-over is not).
                 if cur.stopped >= 2 {
+                    if cur.cut_short() {
+                        return self.stop();
+                    }
                     return self.ended();
                 }
+                return;
             }
             _ => {}
         }
@@ -836,6 +902,7 @@ mod tests {
         let serve = Serve {
             port: 0,
             targets: Default::default(),
+            reached: Default::default(),
         };
         let remote = connect(&dev, &ctl, serve, "upnp:fake").unwrap();
         // It reported its own volume.
@@ -893,9 +960,25 @@ mod tests {
         ctl.set_volume(30);
         wait("volume", || fake.lock().unwrap().volume == 30);
 
-        ctl.stop();
-        wait("stopped", || fake.lock().unwrap().state == "STOPPED");
-        assert_eq!(ctl.lock().status, TransportStatus::Stopped);
+        // A track taken out of the queue is taken back from the renderer.
+        wait("third track armed", || {
+            fake.lock().unwrap().next == "http://media.example/3.flac"
+        });
+        let last = ctl.lock().queue[2].id;
+        ctl.remove_ids(&[last]);
+        wait("hand-over cancelled", || {
+            fake.lock().unwrap().next.is_empty()
+        });
+
+        // Stopped on the device in the middle of a track: not its end.
+        wait("position seen", || ctl.lock().pos_ms == 67_000);
+        fake.lock().unwrap().state = "STOPPED".into();
+        wait("stopped", || ctl.lock().status == TransportStatus::Stopped);
+        assert_eq!(ctl.lock().current, Some(1));
+
+        // Back on a sound card, its own volume comes back.
+        ctl.set_device("null");
+        assert_eq!(ctl.lock().volume, 100);
     }
 
     #[test]
@@ -917,6 +1000,7 @@ mod tests {
             Serve {
                 port: 0,
                 targets: Default::default(),
+                reached: Default::default(),
             },
             "upnp:fake",
         )
@@ -936,6 +1020,7 @@ mod tests {
         // The renderer cannot take the next track ahead: when it stops at
         // the end of the first, the second is sent.
         wait("next armed locally", || ctl.lock().current == Some(0));
+        fake.lock().unwrap().pos = "0:02:59".into();
         std::thread::sleep(Duration::from_millis(1500));
         fake.lock().unwrap().state = "STOPPED".into();
         wait("second track loaded", || {
@@ -968,6 +1053,7 @@ mod tests {
             Serve {
                 port: 0,
                 targets: Default::default(),
+                reached: Default::default(),
             },
             "upnp:fake",
         )

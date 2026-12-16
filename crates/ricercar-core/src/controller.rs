@@ -258,6 +258,9 @@ pub struct CtlState {
     /// `[audio] fixed_volume`: volume held at 100 % and unmuted, every
     /// volume or mute change ignored.
     pub fixed_volume: bool,
+    /// The sound card's (volume, muted) while a network output plays: the
+    /// renderer's own must never reach a DAC.
+    local_volume: Option<(u32, bool)>,
     pub stream_title: Option<String>,
     /// Bumped on every queue mutation.
     pub queue_rev: u64,
@@ -475,6 +478,7 @@ impl Controller {
                 volume: 100,
                 muted: false,
                 fixed_volume: false,
+                local_volume: None,
                 stream_title: None,
                 queue_rev: 0,
                 resolving: None,
@@ -746,8 +750,15 @@ impl Controller {
     }
 
     fn switch_to(&self, name: &str, handle: PlayerHandle) {
+        let network = classify(name) == DeviceKind::Network;
         let (resume, pos, vol, muted) = {
-            let st = self.lock();
+            let mut st = self.lock();
+            if network {
+                let own = (st.volume, st.muted);
+                st.local_volume.get_or_insert(own);
+            } else if let Some(v) = st.local_volume.take() {
+                (st.volume, st.muted) = v;
+            }
             (
                 st.status != TransportStatus::Stopped,
                 st.pos_ms,
@@ -757,7 +768,7 @@ impl Controller {
         };
         self.player().stop();
         // A network output keeps its own volume (`set_output_volume`).
-        if classify(name) != DeviceKind::Network {
+        if !network {
             handle.set_volume(vol);
             handle.set_mute(muted);
         }
@@ -1506,7 +1517,7 @@ fn session_bytes(state: &Mutex<CtlState>) -> Option<Vec<u8>> {
             queue: st.queue.iter().map(|q| q.info.clone()).collect(),
             current: st.current,
             pos_ms: st.pos_ms,
-            volume: st.volume,
+            volume: st.local_volume.map_or(st.volume, |v| v.0),
             shuffle: st.shuffle,
             repeat: st.repeat,
             context: st.context.clone(),

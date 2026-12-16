@@ -179,7 +179,9 @@ pub(crate) fn msearch(
     let Ok(sock) = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP)) else {
         return Vec::new();
     };
-    if sock.bind(&SocketAddr::new(local.into(), 0).into()).is_err() {
+    // The answers come back to this port (`HTTP_PORT`), any if it is taken.
+    let bind = |port| sock.bind(&SocketAddr::new(local.into(), port).into());
+    if bind(crate::HTTP_PORT).or_else(|_| bind(0)).is_err() {
         return Vec::new();
     }
     let _ = sock.set_multicast_if_v4(&local);

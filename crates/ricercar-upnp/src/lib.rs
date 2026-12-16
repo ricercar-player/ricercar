@@ -86,6 +86,10 @@ pub fn interface_unavailable(name: &str) -> std::io::Error {
 }
 
 pub use disco::Device;
+
+/// The HTTP port asked first, and the UDP port searches are sent from: the
+/// same at every start, so that a firewall can let it through.
+pub const HTTP_PORT: u16 = 49666;
 pub use renderer::{Remote, Serve};
 
 /// The scope of an interface setting: the one named, or every interface.
@@ -311,6 +315,8 @@ pub(crate) struct Renderer {
     /// Renderers ricercar plays on: they may fetch library files whatever
     /// the media server setting says.
     targets: Arc<Mutex<std::collections::HashSet<IpAddr>>>,
+    /// A library file has been asked for (`Serve::reached`).
+    reached: Arc<AtomicBool>,
 }
 
 impl Renderer {
@@ -522,6 +528,7 @@ impl RendererHandle {
         Serve {
             port: self.port,
             targets: self.renderer.targets.clone(),
+            reached: self.renderer.reached.clone(),
         }
     }
 
@@ -631,6 +638,7 @@ pub fn start(controller: Arc<Controller>, opts: &UpnpOptions) -> std::io::Result
         active_conns: AtomicUsize::new(0),
         conns_by_ip: Mutex::new(HashMap::new()),
         targets: Default::default(),
+        reached: Default::default(),
     });
     renderer.update_counters(&renderer.snap());
 
@@ -842,7 +850,10 @@ fn serve_conn(r: &Renderer, mut stream: TcpStream) {
                 None => http::not_found(&mut stream),
             }
         }
-        ("GET" | "HEAD", p) if p.starts_with("/media/") => media::serve_media(r, &req, &mut stream),
+        ("GET" | "HEAD", p) if p.starts_with("/media/") => {
+            r.reached.store(true, Ordering::Relaxed);
+            media::serve_media(r, &req, &mut stream)
+        }
         ("GET" | "HEAD", "/art") => media::serve_art(r, &req, &mut stream),
         ("POST", p) if p.starts_with("/ctl/") => match Svc::from_path(&p[5..]) {
             Some(svc) => handle_control(r, svc, &req, &mut stream),
