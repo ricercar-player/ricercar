@@ -951,6 +951,10 @@ msgid "Go to artist"
 msgstr "Ir al artista"
 
 msgctxt "ContextMenu"
+msgid "Add to playlist"
+msgstr "Añadir a una playlist"
+
+msgctxt "ContextMenu"
 msgid "Remove from the queue"
 msgstr "Quitar de la cola"
 
@@ -969,10 +973,6 @@ msgstr "Reproducir a continuación"
 msgctxt "ContextMenu"
 msgid "Add to queue"
 msgstr "Añadir a la cola"
-
-msgctxt "ContextMenu"
-msgid "Add to playlist"
-msgstr "Añadir a una playlist"
 
 msgctxt "ContextMenu"
 msgid "Start radio"

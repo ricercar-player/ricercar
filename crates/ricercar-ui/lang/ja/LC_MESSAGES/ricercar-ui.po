@@ -948,6 +948,10 @@ msgid "Go to artist"
 msgstr "アーティストへ移動"
 
 msgctxt "ContextMenu"
+msgid "Add to playlist"
+msgstr "プレイリストに追加"
+
+msgctxt "ContextMenu"
 msgid "Remove from the queue"
 msgstr "キューから削除"
 
@@ -966,10 +970,6 @@ msgstr "次に再生"
 msgctxt "ContextMenu"
 msgid "Add to queue"
 msgstr "キューに追加"
-
-msgctxt "ContextMenu"
-msgid "Add to playlist"
-msgstr "プレイリストに追加"
 
 msgctxt "ContextMenu"
 msgid "Start radio"
