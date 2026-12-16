@@ -125,7 +125,7 @@ Most Linux players either sound right or look right. ricercar tries to do both:
 - **DLNA servers as a source**: MiniDLNA, Gerbera or a NAS appear in the
   sidebar with their own tree; files play from their original `res` URL
 - **UPnP control point**: play the queue on a network streamer (Naim,
-  Bluesound, WiiM, another ricercar…) listed among the outputs. The file goes
+  Cambridge, WiiM, another ricercar…) listed among the outputs. The file goes
   out unchanged over HTTP; the streamer decodes it, so the signal path says
   it is not bit-perfect
 - **Choice of network interface**: announce and serve on one interface
@@ -503,6 +503,11 @@ command = "/usr/local/bin/example-plugin"
 enabled = true
 [plugins.settings]         # values of the settings the plugin declares
 ```
+
+With a firewall, let port 49666 in from your network, TCP (control points and
+streamers fetch from it) and UDP (answers to the search for devices), and UDP
+1900 for phones to find ricercar. With ufw, for a 192.168.1.x network:
+`sudo ufw allow from 192.168.1.0/24 to any port 49666` and the same for 1900.
 
 <details>
 <summary><b>Command line</b></summary>

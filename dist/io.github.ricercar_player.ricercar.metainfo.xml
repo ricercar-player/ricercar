@@ -72,9 +72,9 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.11.0" date="2026-11-23">
+    <release version="0.11.0" date="2026-12-16">
       <description>
-        <p>Browse DLNA media servers from the sidebar; play the queue on UPnP network streamers, files sent unchanged; Opus playback; MP3s with a large embedded cover open again; the sidebar scrolls as a whole on smaller screens.</p>
+        <p>Browse DLNA media servers from the sidebar; play the queue on UPnP network streamers, files sent unchanged; Opus playback; add to playlist from the queue; graphics tablets on Wayland; the window fits small screens; MP3s with a large embedded cover open again.</p>
       </description>
       <url type="details">https://github.com/ricercar-player/ricercar/releases/tag/v0.11.0</url>
     </release>
