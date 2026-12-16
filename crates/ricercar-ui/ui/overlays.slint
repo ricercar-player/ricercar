@@ -37,7 +37,7 @@ component QueueLine inherits Rectangle {
             }
         }
     }
-    // The entry's menu (go to its album or artist, remove it).
+    // The entry's menu (go to its album or artist, add it to a playlist, remove it).
     function open-menu(x: length, y: length) {
         TrackMenu.list = "queue";
         TrackMenu.track-plugin = false;
@@ -703,6 +703,17 @@ export component ContextMenu inherits Rectangle {
             if !playlists-mode && queue-entry: VerticalLayout {
                 if App.menu-album-nav: MenuLine { text: @tr("Go to album"); icon: Icons.disc-3; clicked => { act("album"); } }
                 if App.menu-artist-nav: MenuLine { text: @tr("Go to artist"); icon: Icons.users-round; clicked => { act("artist"); } }
+                // Same submenu as a track in a list. The index here is the
+                // queue entry's id; `playlist-targets` and `track-action` know that.
+                MenuLine {
+                    text: @tr("Add to playlist");
+                    icon: Icons.list-music;
+                    submenu: true;
+                    clicked => {
+                        App.playlist-targets(1);
+                        root.playlists-mode = true;
+                    }
+                }
                 MenuLine { text: @tr("Remove from the queue"); icon: Icons.x; clicked => { act("remove"); } }
                 ItemActions { done => { root.close(); } }
             }

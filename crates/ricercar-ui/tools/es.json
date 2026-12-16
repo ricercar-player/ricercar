@@ -315,6 +315,7 @@
 "Playlist deleted": "Playlist eliminada",
 "Only tracks from the same service can go to this playlist": "Solo las canciones del mismo servicio pueden ir a esta playlist",
 "This track cannot be changed in the playlist": "Esta canción no se puede cambiar en la playlist",
+"This track cannot be added to a playlist": "Esta canción no se puede añadir a una playlist",
 "Playlist exported to": "Playlist exportada a",
 "Playlist imported": "Playlist importada",
 "Could not open the file": "No se pudo abrir el archivo",
