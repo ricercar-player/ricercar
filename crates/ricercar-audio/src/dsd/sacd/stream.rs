@@ -56,13 +56,13 @@ fn parse_sector(s: &[u8]) -> Option<SectorHead> {
         data: 0,
     };
     let mut p = 1;
-    for i in 0..packet_count {
+    for packet in &mut h.packets[..packet_count] {
         let v = u16::from_be_bytes([s[p], s[p + 1]]);
-        h.packets[i] = (v & 0x8000 != 0, ((v >> 11) & 7) as u8, (v & 0x7ff) as usize);
+        *packet = (v & 0x8000 != 0, ((v >> 11) & 7) as u8, (v & 0x7ff) as usize);
         p += 2;
     }
-    for i in 0..time_count {
-        h.times[i] = time_code(&s[p..]);
+    for time in &mut h.times[..time_count] {
+        *time = time_code(&s[p..]);
         p += if dst { 4 } else { 3 };
     }
     h.data = p;
