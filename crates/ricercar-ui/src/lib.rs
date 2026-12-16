@@ -19,6 +19,7 @@ mod profile;
 mod setup;
 mod snapshot;
 mod sys;
+mod tablet;
 mod text;
 mod tray;
 mod ui_state;

@@ -513,6 +513,7 @@ pub fn run(args: ricercar_daemon::Args) -> Result<(), Box<dyn std::error::Error>
     // needs the backend (created above) and must precede `show()`.
     let _ = slint::set_xdg_app_id("ricercar");
     smooth_touchpad(&window);
+    crate::tablet::start(&window);
 
     let loader = Loader::new(
         ctx.covers.clone(),
