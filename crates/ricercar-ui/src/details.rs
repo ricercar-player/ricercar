@@ -243,7 +243,7 @@ fn shelves(ui: &Ui, id: &str, prefix: &str, related: &[Shelf]) -> Vec<ShelfRows>
             };
             let track_rows_ = Rows::default();
             track_rows_.set(track_rows(ui, &tracks, o));
-            ui.st.borrow_mut().lists.insert(list.clone(), tracks);
+            crate::views::replace_list(ui, &list, tracks);
             ShelfRows {
                 title: s.title.clone(),
                 list,
