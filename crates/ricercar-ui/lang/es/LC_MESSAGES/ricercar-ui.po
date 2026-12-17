@@ -49,6 +49,26 @@ msgid "Install"
 msgstr "Instalar"
 
 msgctxt "MainWindow"
+msgid "Already in this playlist"
+msgstr "Ya está en esta playlist"
+
+msgctxt "MainWindow"
+msgid "Add"
+msgstr "Añadir"
+
+msgctxt "MainWindow"
+msgid "Duplicates"
+msgstr "Duplicados"
+
+msgctxt "MainWindow"
+msgid "Skip duplicates"
+msgstr "Omitir duplicados"
+
+msgctxt "MainWindow"
+msgid "Add anyway"
+msgstr "Añadir de todos modos"
+
+msgctxt "MainWindow"
 msgid "Add a plugin from a link"
 msgstr "Añadir un plugin desde un enlace"
 
@@ -67,10 +87,6 @@ msgstr "Añadir una carpeta de música"
 msgctxt "MainWindow"
 msgid "No folder picker is available on this desktop (is xdg-desktop-portal installed?). Type the folder's path instead."
 msgstr "No hay ningún selector de carpetas disponible en este escritorio (¿está instalado xdg-desktop-portal?). Escribe la ruta de la carpeta."
-
-msgctxt "MainWindow"
-msgid "Add"
-msgstr "Añadir"
 
 msgctxt "Sidebar"
 msgid "Search"

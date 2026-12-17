@@ -710,6 +710,13 @@ export global App {
     in property <bool> install-busy;
     callback install-confirm();
     callback install-cancel();
+    // Adding tracks that are already in the playlist: Skip duplicates /
+    // Add anyway (choice 0 / 1).
+    in-out property <bool> dup-dialog-open;
+    in property <string> dup-dialog-body;
+    in-out property <int> dup-dialog-choice;
+    callback dup-dialog-confirm();
+    callback dup-dialog-cancel();
     // sign-in dialog
     in-out property <bool> signin-open;
     in property <string> signin-title;

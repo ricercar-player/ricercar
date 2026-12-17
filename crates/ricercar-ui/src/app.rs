@@ -278,6 +278,16 @@ pub struct State {
     pub cover_rgb: Option<[u8; 3]>,
 }
 
+/// An "Add to playlist" waiting on the duplicate dialog: `fresh` are new,
+/// `all` is every track the menu asked to add (for "Add anyway").
+#[derive(Clone)]
+pub struct PendingPlAdd {
+    pub target: String,
+    pub name: String,
+    pub fresh: Vec<Track>,
+    pub all: Vec<Track>,
+}
+
 pub struct Ui {
     pub window: MainWindow,
     pub ctx: Rc<AppContext>,
@@ -294,6 +304,8 @@ pub struct Ui {
     /// ui-state.json was written without a sync since startup.
     pub state_unsynced: std::cell::Cell<bool>,
     pub plugins: RefCell<crate::plugins::PluginsView>,
+    /// Set while the duplicate-tracks dialog is open.
+    pub pending_pl_add: RefCell<Option<PendingPlAdd>>,
 }
 
 impl Ui {
@@ -545,6 +557,7 @@ pub fn run(args: ricercar_daemon::Args) -> Result<(), Box<dyn std::error::Error>
         saved_state: RefCell::new(UiState::default()),
         state_unsynced: std::cell::Cell::new(false),
         plugins: RefCell::new(crate::plugins::PluginsView::default()),
+        pending_pl_add: RefCell::new(None),
     });
     UI.with(|u| *u.borrow_mut() = Some(ui.clone()));
 
