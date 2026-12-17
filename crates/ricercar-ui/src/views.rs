@@ -1225,8 +1225,14 @@ mod tests {
 
     #[test]
     fn selection_is_the_range_when_the_row_is_inside() {
-        assert_eq!(selection_indices("album", "album", 2, 5, 4, 10), [2, 3, 4, 5]);
-        assert_eq!(selection_indices("album", "album", 5, 2, 3, 10), [2, 3, 4, 5]);
+        assert_eq!(
+            selection_indices("album", "album", 2, 5, 4, 10),
+            [2, 3, 4, 5]
+        );
+        assert_eq!(
+            selection_indices("album", "album", 5, 2, 3, 10),
+            [2, 3, 4, 5]
+        );
         assert_eq!(selection_indices("album", "album", 1, 1, 1, 3), [1]);
     }
 
@@ -1235,6 +1241,9 @@ mod tests {
         assert_eq!(selection_indices("album", "tracks", 0, 3, 1, 10), [1]);
         assert_eq!(selection_indices("album", "album", 0, 3, 7, 10), [7]);
         assert_eq!(selection_indices("", "album", 0, 3, 1, 10), [1]);
-        assert_eq!(selection_indices("album", "album", 0, 9, 0, 4), [0, 1, 2, 3]);
+        assert_eq!(
+            selection_indices("album", "album", 0, 9, 0, 4),
+            [0, 1, 2, 3]
+        );
     }
 }
