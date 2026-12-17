@@ -128,7 +128,9 @@
 "Once a day at startup, ask GitHub whether a new ricercar is out, and check installed plugins against the catalogue. Nothing is installed without you.": "1日1回、起動時に ricercar の新しいバージョンがあるかを GitHub に確認し、インストール済みのプラグインをカタログと照合します。あなたの操作なしに何かがインストールされることはありません。",
 "ricercar {} is available": "ricercar {} が利用可能です",
 "What's new": "新機能",
-"{n} update available": ["{n} 件のアップデートがあります"],
+"{n} update available": [
+"{n} 件のアップデートがあります"
+],
 "Every sample reaches the DAC exactly as it is in the file.": "すべてのサンプルがファイルのままの状態で DAC に届きます。",
 "Volume below 100 %, ReplayGain, mute or a shared (non hw:) device alters the samples.": "100 %未満の音量、ReplayGain、ミュート、または共有デバイス（hw: 以外）はサンプルを変更します。",
 "bit-perfect": "bit-perfect",
@@ -196,9 +198,15 @@
 "Results for “{}”": "「{}」の検索結果",
 "No results": "結果なし",
 "Nothing in your library matches. Check the spelling, or try fewer words.": "ライブラリに一致する項目はありません。スペルを確認するか、キーワードを減らしてお試しください。",
-"{n} track indexed": ["{n} 曲をインデックスしました"],
-"{n} track": ["{n} 曲"],
-"{n} album": ["{n} 枚のアルバム"],
+"{n} track indexed": [
+"{n} 曲をインデックスしました"
+],
+"{n} track": [
+"{n} 曲"
+],
+"{n} album": [
+"{n} 枚のアルバム"
+],
 "Pause": "一時停止",
 "Paused": "一時停止中",
 "Open album": "アルバムを開く",
@@ -254,7 +262,9 @@
 "Read the list of community plugins from GitHub when you open the Plugins page.": "プラグインページを開いたときに、GitHub からコミュニティプラグインの一覧を読み込みます。",
 "Repository": "リポジトリ",
 "Update": "アップデート",
-"{n} plugin": ["{n} 個のプラグイン"],
+"{n} plugin": [
+"{n} 個のプラグイン"
+],
 "Software update": "ソフトウェアアップデート",
 "ricercar is up to date.": "ricercar は最新です。",
 "ricercar {} is available.": "ricercar {} が利用可能です。",
@@ -523,5 +533,14 @@
 "Transport": "転送",
 "HTTP (ricercar)": "HTTP (ricercar)",
 "HTTP": "HTTP",
-"decoded and played by the device, not bit-perfect": "デバイスがデコードして再生（ビットパーフェクトではありません）"
+"decoded and played by the device, not bit-perfect": "デバイスがデコードして再生（ビットパーフェクトではありません）",
+"Already in this playlist": "このプレイリストに既にあります",
+"Duplicates": "重複",
+"Skip duplicates": "重複をスキップ",
+"Add anyway": "それでも追加",
+"Nothing new to add": "追加する新しい曲はありません",
+"Nothing new to add to “{name}”": "“{name}” に追加する新しい曲はありません",
+"“{title}” is already in “{name}”. Choose whether to add it again.": "“{title}” は既に “{name}” にあります。もう一度追加するか選んでください。",
+"All {n} tracks are already in “{name}”. Choose whether to add them again.": "{n} 曲すべてが既に “{name}” にあります。もう一度追加するか選んでください。",
+"{dup} of {total} tracks are already in “{name}”. Choose whether to skip them or add them again.": "{total} 曲中 {dup} 曲が既に “{name}” にあります。スキップするかもう一度追加するか選んでください。"
 }

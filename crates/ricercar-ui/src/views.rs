@@ -1,5 +1,6 @@
 //! Page loaders and list/album/playlist actions.
 
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use ricercar_core::library::{AlbumSort, Track, TrackSort};
@@ -9,10 +10,11 @@ use ricercar_core::{EnqueueAt, PlayContext, TrackInfo};
 use slint::{Model, ModelRc, SharedString, VecModel};
 
 use crate::app::{
-    Row, RowOpts, Rows, THUMB, TILE, Ui, album_card, artist_card, set_rows, track_rows, with_ui,
+    PendingPlAdd, Row, RowOpts, Rows, THUMB, TILE, Ui, album_card, artist_card, set_rows,
+    track_rows, with_ui,
 };
 use crate::images::{Lookup, Source};
-use crate::text::{long_duration, quality, t};
+use crate::text::{long_duration, quality, t, tf};
 use crate::{GenreCard, Page, PlaylistItem};
 
 /// Genre tile colour: hues spread by the golden angle so neighbours never
@@ -523,7 +525,7 @@ fn load_playlist(ui: &Rc<Ui>, id: i64) {
     st.pl_order = order;
 }
 
-pub fn refresh_playlists(ui: &Rc<Ui>) {
+pub fn refresh_playlists(ui: &Ui) {
     let rows: Vec<_> = ui
         .ctx
         .lib
@@ -808,6 +810,137 @@ pub fn track_action(ui: &Rc<Ui>, list: &str, index: usize, action: &str) {
     }
 }
 
+/// How a track is stored in a playlist: a library file path, or a
+/// `plugin://` URI. Empty / radio streams have none and cannot match.
+pub fn playlist_key(tr: &Track) -> Option<&str> {
+    (!tr.path.is_empty()).then_some(tr.path.as_str())
+}
+
+/// Split `tracks` into ones not yet in the playlist (`fresh`) and ones
+/// whose key is already there (`dups`). A second copy of the same track
+/// inside `tracks` counts as a duplicate of the first.
+pub fn split_playlist_adds<'a>(
+    tracks: &'a [Track],
+    existing: &HashSet<String>,
+) -> (Vec<&'a Track>, Vec<&'a Track>) {
+    let mut seen = existing.clone();
+    let mut fresh = Vec::new();
+    let mut dups = Vec::new();
+    for tr in tracks {
+        match playlist_key(tr) {
+            Some(k) if !seen.insert(k.to_string()) => dups.push(tr),
+            _ => fresh.push(tr),
+        }
+    }
+    (fresh, dups)
+}
+
+fn dup_dialog_body(name: &str, tracks: &[Track], dups: &[&Track]) -> String {
+    let n = dups.len();
+    let total = tracks.len();
+    if total == 1 {
+        let title = dups
+            .first()
+            .map(|t| t.title.as_str())
+            .filter(|t| !t.is_empty())
+            .unwrap_or("…");
+        return tf(
+            "“{title}” is already in “{name}”. Choose whether to add it again.",
+            &[("title", title), ("name", name)],
+        );
+    }
+    if n == total {
+        return tf(
+            "All {n} tracks are already in “{name}”. Choose whether to add them again.",
+            &[("n", &n.to_string()), ("name", name)],
+        );
+    }
+    tf(
+        "{dup} of {total} tracks are already in “{name}”. Choose whether to skip them or add them again.",
+        &[
+            ("dup", &n.to_string()),
+            ("total", &total.to_string()),
+            ("name", name),
+        ],
+    )
+}
+
+/// Open the duplicate dialog, or commit at once when nothing overlaps.
+pub fn offer_playlist_add(
+    ui: &Ui,
+    target: &str,
+    name: &str,
+    tracks: &[Track],
+    existing: &HashSet<String>,
+) {
+    if tracks.is_empty() {
+        return;
+    }
+    let (fresh, dups) = split_playlist_adds(tracks, existing);
+    if dups.is_empty() {
+        return commit_playlist_add(ui, target, tracks, name);
+    }
+    let body = dup_dialog_body(name, tracks, &dups);
+    *ui.pending_pl_add.borrow_mut() = Some(PendingPlAdd {
+        target: target.to_string(),
+        name: name.to_string(),
+        fresh: fresh.into_iter().cloned().collect(),
+        all: tracks.to_vec(),
+    });
+    let app = ui.app();
+    app.set_dup_dialog_body(body.into());
+    app.set_dup_dialog_choice(0);
+    app.set_dup_dialog_open(true);
+}
+
+/// Write `tracks` into the playlist named by `target` (local id, `new`, or
+/// a plugin target key) with no further prompts. `empty_name` is shown when
+/// `tracks` is empty after skipping duplicates.
+pub fn commit_playlist_add(ui: &Ui, target: &str, tracks: &[Track], empty_name: &str) {
+    if tracks.is_empty() {
+        ui.toast(
+            if empty_name.is_empty() {
+                t("Nothing new to add").to_string()
+            } else {
+                tf("Nothing new to add to “{name}”", &[("name", empty_name)])
+            },
+            false,
+        );
+        return;
+    }
+    if let Some(t) = target.strip_prefix(crate::plugins::PL_TARGET) {
+        return crate::plugins::commit_plugin_playlist_add(ui, t, tracks);
+    }
+    let lib = &ui.ctx.lib;
+    let id = if target == "new" {
+        lib.playlists()
+            .into_iter()
+            .max_by_key(|p| p.id)
+            .map(|p| p.id)
+    } else {
+        target.parse().ok()
+    };
+    let Some(id) = id else { return };
+    lib.add_infos_to_playlist(id, &infos(tracks));
+    refresh_playlists(ui);
+    let name = lib.playlist(id).map(|p| p.name).unwrap_or_default();
+    ui.toast(format!("+ {name}"), false);
+}
+
+fn finish_dup_dialog(ui: &Ui, add_anyway: bool) {
+    let Some(pending) = ui.pending_pl_add.borrow_mut().take() else {
+        ui.app().set_dup_dialog_open(false);
+        return;
+    };
+    ui.app().set_dup_dialog_open(false);
+    let tracks = if add_anyway {
+        pending.all.as_slice()
+    } else {
+        pending.fresh.as_slice()
+    };
+    commit_playlist_add(ui, &pending.target, tracks, &pending.name);
+}
+
 /// Append tracks (library files, or plugin tracks with their metadata).
 pub fn add_to_playlist(ui: &Rc<Ui>, target: &str, tracks: &[Track]) {
     if let Some(t) = target.strip_prefix(crate::plugins::PL_TARGET) {
@@ -824,10 +957,13 @@ pub fn add_to_playlist(ui: &Rc<Ui>, target: &str, tracks: &[Track]) {
         target.parse().ok()
     };
     let Some(id) = id else { return };
-    lib.add_infos_to_playlist(id, &infos(tracks));
-    refresh_playlists(ui);
     let name = lib.playlist(id).map(|p| p.name).unwrap_or_default();
-    ui.toast(format!("+ {name}"), false);
+    // A brand-new playlist is empty: no prompt.
+    if target == "new" {
+        return commit_playlist_add(ui, target, tracks, &name);
+    }
+    let existing = lib.playlist_entry_keys(id);
+    offer_playlist_add(ui, target, &name, tracks, &existing);
 }
 
 fn mark_fav(ui: &Ui, path: &str, fav: bool) {
@@ -1128,6 +1264,66 @@ pub fn wire(ui: &Rc<Ui>) {
     app.on_quit(|| {
         let _ = slint::quit_event_loop();
     });
+    app.on_dup_dialog_confirm(|| {
+        with_ui(|ui| {
+            let add_anyway = ui.app().get_dup_dialog_choice() == 1;
+            finish_dup_dialog(ui, add_anyway);
+        })
+    });
+    app.on_dup_dialog_cancel(|| {
+        with_ui(|ui| {
+            ui.pending_pl_add.borrow_mut().take();
+            ui.app().set_dup_dialog_open(false);
+        })
+    });
     refresh_playlists(ui);
     app.set_track_menu(ModelRc::default());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tr(path: &str, title: &str) -> Track {
+        Track {
+            path: path.into(),
+            uri: path.into(),
+            title: title.into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn split_playlist_adds_keeps_only_new_keys() {
+        let existing = HashSet::from(["/m/a.flac".into(), "plugin://demo/track%2F1".into()]);
+        let tracks = [
+            tr("/m/a.flac", "Old"),
+            tr("/m/b.flac", "New"),
+            tr("plugin://demo/track%2F1", "Demo"),
+            tr("plugin://demo/track%2F2", "Other"),
+            tr("/m/b.flac", "New again"),
+        ];
+        let (fresh, dups) = split_playlist_adds(&tracks, &existing);
+        let fresh_titles: Vec<&str> = fresh.iter().map(|t| t.title.as_str()).collect();
+        let dup_titles: Vec<&str> = dups.iter().map(|t| t.title.as_str()).collect();
+        assert_eq!(fresh_titles, ["New", "Other"]);
+        assert_eq!(dup_titles, ["Old", "Demo", "New again"]);
+    }
+
+    #[test]
+    fn local_playlists_blend_library_and_plugin_keys() {
+        // A local playlist stores each source by its own key: the same
+        // title from two services is not a duplicate of the other.
+        let existing = HashSet::from(["plugin://spotify/track%2Fa".into()]);
+        let tracks = [
+            tr("plugin://spotify/track%2Fa", "Same title"),
+            tr("plugin://qobuz/track%2Fa", "Same title"),
+            tr("/m/same.flac", "Same title"),
+        ];
+        let (fresh, dups) = split_playlist_adds(&tracks, &existing);
+        assert_eq!(dups.len(), 1);
+        assert_eq!(fresh.len(), 2);
+        assert!(fresh.iter().any(|t| t.path.starts_with("plugin://qobuz/")));
+        assert!(fresh.iter().any(|t| t.path == "/m/same.flac"));
+    }
 }

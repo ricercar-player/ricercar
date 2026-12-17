@@ -1748,6 +1748,15 @@ impl Library {
         self.set_playlist_items(id, &items);
     }
 
+    /// Paths / `plugin://` URIs already stored in the playlist, in any order.
+    /// Used to warn before appending the same entry again.
+    pub fn playlist_entry_keys(&self, id: i64) -> HashSet<String> {
+        self.playlist_items(id)
+            .into_iter()
+            .map(|it| it.path)
+            .collect()
+    }
+
     /// Append queue entries: library files by path, plugin tracks by URI
     /// with their metadata (shown even when the plugin is gone).
     pub fn add_infos_to_playlist(&self, id: i64, infos: &[crate::controller::TrackInfo]) {
