@@ -66,6 +66,7 @@ export component MainWindow inherits Window {
     }
     changed w-page => {
         App.now-playing-open = false;
+        App.sel-list = "";
     }
     private property <bool> w-psettings: App.psettings-open;
     changed w-psettings => {
@@ -153,6 +154,10 @@ export component MainWindow inherits Window {
                 if chain-open { chain-open = false; return accept; }
                 if App.now-playing-open { App.now-playing-open = false; return accept; }
                 if App.queue-open { App.queue-open = false; return accept; }
+                if App.sel-list != "" {
+                    App.sel-list = "";
+                    return accept;
+                }
             }
             if e.modifiers.alt && e.text == Key.LeftArrow {
                 App.back();

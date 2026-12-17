@@ -787,7 +787,7 @@ pub fn load_browse(ui: &Rc<Ui>, arg: &str) {
     app.set_br_arg(arg.into());
     set_rows(&ui.models.br_cards, Vec::new());
     set_rows(&ui.models.br_tracks, Vec::new());
-    ui.st.borrow_mut().lists.insert("browse".into(), Vec::new());
+    crate::views::replace_list(ui, "browse", Vec::new());
     app.set_br_error("".into());
     app.set_br_auth(false);
     app.set_br_more(false);
@@ -875,7 +875,7 @@ fn fetch_page(ui: &Ui, serial: u64, id: String, reference: String, offset: usize
                         set_rows(&ui.models.br_cards, cards);
                         set_rows(&ui.models.br_tracks, track_rows(ui, &tracks, row_opts(0)));
                         ui.plugins.borrow_mut().browse_entries = entries.collect();
-                        ui.st.borrow_mut().lists.insert("browse".into(), tracks);
+                        crate::views::replace_list(ui, "browse", tracks);
                     } else {
                         ui.models.br_cards.extend(cards);
                         let rows =
@@ -1345,10 +1345,21 @@ fn menu_sources(ui: &Ui, what: i32) -> Vec<Option<String>> {
     let menu = ui.window.global::<crate::TrackMenu>();
     match what {
         1 if menu.get_list() == "queue" => queue_entry_source(ui, menu.get_index().max(0) as u64),
-        1 => crate::views::list_tracks(ui, &menu.get_list())
-            .get(menu.get_index().max(0) as usize)
-            .map(|tr| vec![track_source(tr)])
-            .unwrap_or_default(),
+        1 => {
+            let list = menu.get_list().to_string();
+            let index = menu.get_index().max(0) as usize;
+            // A right-click inside the Shift+click selection: every selected
+            // track's source (mixed sources only fit local playlists).
+            let indices = crate::views::action_indices(ui, &list, index);
+            let tracks = crate::views::list_tracks(ui, &list);
+            let mut sources: Vec<Option<String>> = indices
+                .into_iter()
+                .filter_map(|i| tracks.get(i).map(track_source))
+                .collect();
+            sources.sort();
+            sources.dedup();
+            sources
+        }
         2 => {
             let id = menu.get_album_id();
             // A local playlist: where its tracks come from.
@@ -1925,7 +1936,7 @@ fn show_search(ui: &Rc<Ui>) {
     set_rows(&m.s_albums, albums);
     set_rows(&m.s_playlists, playlists);
     set_rows(&m.s_tracks, track_rows(ui, &tracks, row_opts(0)));
-    ui.st.borrow_mut().lists.insert("search".into(), tracks);
+    crate::views::replace_list(ui, "search", tracks);
     let app = ui.app();
     app.set_search_pending(pending.join(", ").into());
     app.set_search_errors(errors.join("\n").into());
@@ -2332,7 +2343,7 @@ pub fn load_album_page(ui: &Rc<Ui>, card_id: &str, arg: &str) {
     ui.plugins.borrow_mut().album_art = None;
     set_rows(&ui.models.al_tracks, Vec::new());
     set_rows(&ui.models.al_more, Vec::new());
-    ui.st.borrow_mut().lists.insert("album".into(), Vec::new());
+    crate::views::replace_list(ui, "album", Vec::new());
     if let Some(item) = &known {
         album_header(ui, &id, item);
     }
@@ -2406,7 +2417,7 @@ pub fn load_album_page(ui: &Rc<Ui>, card_id: &str, arg: &str) {
                 start: 0,
             };
             set_rows(&ui.models.al_tracks, track_rows(ui, &tracks, o));
-            ui.st.borrow_mut().lists.insert("album".into(), tracks);
+            crate::views::replace_list(ui, "album", tracks);
             // Details come after the tracks, never before the page.
             crate::details::load_album(ui, &card_id, &id, &reference);
         });
