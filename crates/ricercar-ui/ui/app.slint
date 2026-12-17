@@ -104,7 +104,11 @@ export component MainWindow inherits Window {
                 keys.focus();
                 return accept;
             }
-            if dialog != 0 || App.signin-open || App.install-open || App.link-open || App.root-path-open || App.psettings-open || App.setup-open { return reject; }
+            if App.dup-dialog-open && e.text == Key.Escape {
+                App.dup-dialog-cancel();
+                return accept;
+            }
+            if dialog != 0 || App.signin-open || App.install-open || App.link-open || App.root-path-open || App.psettings-open || App.setup-open || App.dup-dialog-open { return reject; }
             if e.text == " " {
                 App.play-pause();
                 return accept;
@@ -298,6 +302,18 @@ export component MainWindow inherits Window {
         confirm-text: App.install-busy ? @tr("Installing…") : App.install-action != "" ? App.install-action : @tr("Install");
         confirm(v) => { if !App.install-busy { App.install-confirm(); } }
         cancel => { App.install-cancel(); }
+    }
+
+    if App.dup-dialog-open: Dialog {
+        title: @tr("Already in this playlist");
+        body: App.dup-dialog-body;
+        confirm-text: @tr("Add");
+        choice-label: @tr("Duplicates");
+        choices: [@tr("Skip duplicates"), @tr("Add anyway")];
+        choice <=> App.dup-dialog-choice;
+        init => { self.focus-input(); }
+        confirm(v) => { App.dup-dialog-confirm(); }
+        cancel => { App.dup-dialog-cancel(); }
     }
 
     if App.link-open: Dialog {
