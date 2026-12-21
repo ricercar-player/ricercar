@@ -379,12 +379,6 @@ pub fn load_settings(ui: &Rc<Ui>) {
     app.set_ui_language(crate::text::language_index(&cfg.ui.language));
     app.set_adaptive_colors(cfg.ui.adaptive_colors);
     app.set_estimate_word_timing(cfg.ui.estimate_word_timing);
-    let shown = |name: &str| !cfg.ui.sidebar_hidden.iter().any(|h| h == name);
-    app.set_show_tracks(shown("tracks"));
-    app.set_show_genres(shown("genres"));
-    app.set_show_composers(shown("composers"));
-    app.set_show_favorites(shown("favorites"));
-    app.set_show_radio(shown("radio"));
     app.set_accent_choice(
         ACCENTS
             .iter()
@@ -992,8 +986,21 @@ pub fn select_device(ui: &Ui, name: &str) {
     ui.toast(format!("{}: {shown}", t("Output device")), false);
 }
 
+/// The sidebar links the config keeps, from startup on.
+fn apply_sidebar(ui: &Ui) {
+    let hidden = ui.ctx.config.read().unwrap().ui.sidebar_hidden.clone();
+    let shown = |name: &str| !hidden.iter().any(|h| h == name);
+    let app = ui.app();
+    app.set_show_tracks(shown("tracks"));
+    app.set_show_genres(shown("genres"));
+    app.set_show_composers(shown("composers"));
+    app.set_show_favorites(shown("favorites"));
+    app.set_show_radio(shown("radio"));
+}
+
 pub fn wire(ui: &Rc<Ui>) {
     apply_theme(ui);
+    apply_sidebar(ui);
     {
         let c = ui.ctx.config.read().unwrap().audio.clone();
         ui.ctx.ctl.set_replaygain(c.replaygain, c.preamp_db);
