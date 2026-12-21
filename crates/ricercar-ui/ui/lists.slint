@@ -59,16 +59,42 @@ export component TrackLine inherits Rectangle {
     private property <bool> hot: ta.has-hover || pl.has-hover || more.has-hover || cover-hot || fav-hot;
     private property <bool> cover-hot;
     private property <bool> fav-hot;
+    // Contiguous selection from Shift+click (see App.sel-*).
+    private property <bool> selected: App.sel-list == root.list
+        && root.index >= min(App.sel-anchor, App.sel-end)
+        && root.index <= max(App.sel-anchor, App.sel-end);
+    // Shift was held on the press that produced the following `clicked`.
+    private property <bool> shift-click;
     height: 52px;
     border-radius: Theme.r-md;
-    background: ta.pressed ? Theme.press : hot ? Theme.hover : transparent;
+    background: selected ? Theme.accent-soft : ta.pressed ? Theme.press : hot ? Theme.hover : transparent;
     animate background { duration: 90ms; }
     accessible-role: list-item;
     accessible-label: item.title + ", " + item.artist;
-    accessible-action-default => { App.track-activate(list, index); }
+    accessible-action-default => {
+        App.sel-list = "";
+        App.track-activate(list, index);
+    }
     ta := TouchArea {
-        clicked => { App.track-activate(root.list, root.index); }
+        clicked => {
+            if root.shift-click {
+                root.shift-click = false;
+                return;
+            }
+            App.sel-list = "";
+            App.track-activate(root.list, root.index);
+        }
         pointer-event(e) => {
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                root.shift-click = e.modifiers.shift;
+                if e.modifiers.shift {
+                    if App.sel-list != root.list {
+                        App.sel-list = root.list;
+                        App.sel-anchor = root.index;
+                    }
+                    App.sel-end = root.index;
+                }
+            }
             if e.kind == PointerEventKind.down && e.button == PointerEventButton.right {
                 TrackMenu.list = root.list;
                 TrackMenu.track-plugin = root.item.source != "";
@@ -106,7 +132,10 @@ export component TrackLine inherits Rectangle {
             // The whole number column plays the track, in one click.
             pl := TouchArea {
                 mouse-cursor: pointer;
-                clicked => { App.track-activate(root.list, root.index); }
+                clicked => {
+                    App.sel-list = "";
+                    App.track-activate(root.list, root.index);
+                }
             }
         }
         if show-cover: Rectangle {
@@ -121,7 +150,10 @@ export component TrackLine inherits Rectangle {
             TouchArea {
                 mouse-cursor: pointer;
                 changed has-hover => { root.cover-hot = self.has-hover; }
-                clicked => { App.track-activate(root.list, root.index); }
+                clicked => {
+                    App.sel-list = "";
+                    App.track-activate(root.list, root.index);
+                }
             }
         }
         VerticalLayout {

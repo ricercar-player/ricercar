@@ -96,16 +96,10 @@ pub fn load(ui: &Rc<Ui>, page: Page, arg: &str) {
             // Library files and plugin tracks, with their source badge.
             let recent = lib.recent_plays(6);
             set_rows(&m.home_recent, track_rows(ui, &recent, opts(true)));
-            ui.st
-                .borrow_mut()
-                .lists
-                .insert("home-recent".into(), recent);
+            replace_list(ui, "home-recent", recent);
             let tracks = lib.most_played_tracks(6);
             set_rows(&m.home_tracks, track_rows(ui, &tracks, opts(true)));
-            ui.st
-                .borrow_mut()
-                .lists
-                .insert("home-tracks".into(), tracks);
+            replace_list(ui, "home-tracks", tracks);
             refresh_stats(ui);
             crate::plugins::request_home_covers(ui);
         }
@@ -155,7 +149,7 @@ pub fn load(ui: &Rc<Ui>, page: Page, arg: &str) {
             set_rows(&m.fav_albums, albums);
             let tracks = lib.favorite_tracks();
             set_rows(&m.fav_tracks, track_rows(ui, &tracks, opts(true)));
-            ui.st.borrow_mut().lists.insert("fav".into(), tracks);
+            replace_list(ui, "fav", tracks);
         }
         Page::Playlist => load_playlist(ui, arg.parse().unwrap_or(0)),
         Page::Search => run_search(ui, &app.get_search_text()),
@@ -305,7 +299,7 @@ pub fn load_tracks(ui: &Rc<Ui>) {
     first.truncate(TRACKS_CHUNK);
     set_rows(&ui.models.tracks, track_rows(ui, &first, tracks_opts(0)));
     let shown = first.len();
-    ui.st.borrow_mut().lists.insert("tracks".into(), first);
+    replace_list(ui, "tracks", first);
     visible(ui, "tracks", 0, 30);
     if complete {
         return;
@@ -404,7 +398,7 @@ fn load_album(ui: &Rc<Ui>, id: &str) {
         start: 0,
     };
     set_rows(&ui.models.al_tracks, track_rows(ui, &tracks, o));
-    ui.st.borrow_mut().lists.insert("album".into(), tracks);
+    replace_list(ui, "album", tracks);
     let (own, _) = lib.artist_albums(&a.artist);
     let more: Vec<_> = own
         .iter()
@@ -437,7 +431,7 @@ fn load_artist(ui: &Rc<Ui>, name: &str) {
     });
     app.set_ar_cover(cover.unwrap_or_default());
     set_rows(&ui.models.ar_top, track_rows(ui, &top, opts(true)));
-    ui.st.borrow_mut().lists.insert("artist-top".into(), top);
+    replace_list(ui, "artist-top", top);
     let own_rows: Vec<_> = own.iter().map(|a| album_card(ui, a, true)).collect();
     set_rows(&ui.models.ar_own, own_rows);
     let app_rows: Vec<_> = appears.iter().map(|a| album_card(ui, a, true)).collect();
@@ -470,7 +464,7 @@ fn load_composer(ui: &Rc<Ui>, name: &str) {
         }
     }
     set_rows(&ui.models.cp_works, rows);
-    ui.st.borrow_mut().lists.insert("composer".into(), tracks);
+    replace_list(ui, "composer", tracks);
 }
 
 /// A local playlist's tracks in the chosen display order, and the stored
@@ -520,9 +514,8 @@ fn load_playlist(ui: &Rc<Ui>, id: i64) {
     });
     app.set_pl_cover(cover.unwrap_or_default());
     set_rows(&ui.models.pl_tracks, track_rows(ui, &tracks, opts(true)));
-    let mut st = ui.st.borrow_mut();
-    st.lists.insert("playlist".into(), tracks);
-    st.pl_order = order;
+    replace_list(ui, "playlist", tracks);
+    ui.st.borrow_mut().pl_order = order;
 }
 
 pub fn refresh_playlists(ui: &Ui) {
@@ -694,6 +687,16 @@ pub fn list_tracks(ui: &Ui, list: &str) -> Vec<Track> {
     ui.st.borrow().lists.get(list).cloned().unwrap_or_default()
 }
 
+/// Replace the tracks behind a named list. Clears the Shift+click selection
+/// when it was on this list — after a sort or reload those indices would
+/// point at the wrong rows.
+pub fn replace_list(ui: &Ui, list: &str, tracks: Vec<Track>) {
+    if ui.app().get_sel_list().as_str() == list {
+        ui.app().set_sel_list(Default::default());
+    }
+    ui.st.borrow_mut().lists.insert(list.into(), tracks);
+}
+
 fn context_for(ui: &Ui, list: &str) -> PlayContext {
     let app = ui.app();
     match list {
@@ -733,6 +736,52 @@ pub fn track_activate(ui: &Rc<Ui>, list: &str, index: usize) {
     ui.ctx.ctl.play_library_tracks(slice, start, ctx);
 }
 
+/// Contiguous selection `anchor..=end` on `sel_list`, when it matches `list`
+/// and contains `index`; otherwise just `index`. `n` is the list length.
+pub fn selection_indices(
+    sel_list: &str,
+    list: &str,
+    anchor: i32,
+    end: i32,
+    index: usize,
+    n: usize,
+) -> Vec<usize> {
+    if sel_list != list || n == 0 {
+        return vec![index];
+    }
+    let a = anchor.max(0) as usize;
+    let b = end.max(0) as usize;
+    let (lo, hi) = (a.min(b), a.max(b));
+    if index < lo || index > hi || lo >= n {
+        return vec![index];
+    }
+    (lo..=hi.min(n - 1)).collect()
+}
+
+/// Indices of the contiguous Shift+click selection on `list`, when `index`
+/// sits inside it; otherwise just `index`.
+pub fn action_indices(ui: &Ui, list: &str, index: usize) -> Vec<usize> {
+    let app = ui.app();
+    selection_indices(
+        app.get_sel_list().as_str(),
+        list,
+        app.get_sel_anchor(),
+        app.get_sel_end(),
+        index,
+        list_tracks(ui, list).len(),
+    )
+}
+
+/// Tracks a menu action should apply to: the whole selection when the
+/// right-clicked row is selected, else that one row.
+fn action_tracks(ui: &Ui, list: &str, index: usize) -> Vec<Track> {
+    let tracks = list_tracks(ui, list);
+    action_indices(ui, list, index)
+        .into_iter()
+        .filter_map(|i| tracks.get(i).cloned())
+        .collect()
+}
+
 pub fn track_action(ui: &Rc<Ui>, list: &str, index: usize, action: &str) {
     // Queue entries: the index is the entry's id.
     if list == "queue" {
@@ -759,14 +808,44 @@ pub fn track_action(ui: &Rc<Ui>, list: &str, index: usize, action: &str) {
         }
     }
     match action {
-        "play" => track_activate(ui, list, index),
+        "play" => {
+            let picked = action_tracks(ui, list, index);
+            if picked.is_empty() {
+                return;
+            }
+            if picked.len() == 1 {
+                track_activate(ui, list, index);
+            } else {
+                ui.ctx
+                    .ctl
+                    .play_library_tracks(&picked, 0, context_for(ui, list));
+            }
+        }
         "next" => {
-            ctl.enqueue(vec![TrackInfo::from(&tr)], EnqueueAt::Next);
-            ui.toast(t("Will play next"), false);
+            let picked = action_tracks(ui, list, index);
+            let n = picked.len();
+            ctl.enqueue(infos(&picked), EnqueueAt::Next);
+            ui.toast(
+                if n <= 1 {
+                    t("Will play next").to_string()
+                } else {
+                    crate::text::queued(n, true)
+                },
+                false,
+            );
         }
         "queue" => {
-            ctl.enqueue(vec![TrackInfo::from(&tr)], EnqueueAt::End);
-            ui.toast(t("Added to the queue"), false);
+            let picked = action_tracks(ui, list, index);
+            let n = picked.len();
+            ctl.enqueue(infos(&picked), EnqueueAt::End);
+            ui.toast(
+                if n <= 1 {
+                    t("Added to the queue").to_string()
+                } else {
+                    crate::text::queued(n, false)
+                },
+                false,
+            );
         }
         "album" => ui.navigate(Page::Album, &tr.album_id, true),
         "artist" => {
@@ -798,14 +877,22 @@ pub fn track_action(ui: &Rc<Ui>, list: &str, index: usize, action: &str) {
         "folder" => show_in_folder(&tr.path),
         "pl-remove" => {
             let id = ui.app().get_pl_id() as i64;
-            // The row as shown; its place in the playlist when sorted.
-            let pos = ui.st.borrow().pl_order.get(index).copied();
-            ui.ctx.lib.remove_from_playlist(id, &[pos.unwrap_or(index)]);
+            let order = ui.st.borrow().pl_order.clone();
+            // The rows as shown; each one's place in the playlist when sorted.
+            let positions: Vec<usize> = action_indices(ui, list, index)
+                .into_iter()
+                .map(|i| order.get(i).copied().unwrap_or(i))
+                .collect();
+            ui.ctx.lib.remove_from_playlist(id, &positions);
             load_playlist(ui, id);
             refresh_playlists(ui);
+            ui.app().set_sel_list(Default::default());
             ui.toast(t("Removed from the playlist"), false);
         }
-        a if a.starts_with("pl:") => add_to_playlist(ui, &a[3..], std::slice::from_ref(&tr)),
+        a if a.starts_with("pl:") => {
+            let picked = action_tracks(ui, list, index);
+            add_to_playlist(ui, &a[3..], &picked);
+        }
         _ => {}
     }
 }
@@ -1325,5 +1412,29 @@ mod tests {
         assert_eq!(fresh.len(), 2);
         assert!(fresh.iter().any(|t| t.path.starts_with("plugin://beta/")));
         assert!(fresh.iter().any(|t| t.path == "/m/same.flac"));
+    }
+
+    #[test]
+    fn selection_is_the_range_when_the_row_is_inside() {
+        assert_eq!(
+            selection_indices("album", "album", 2, 5, 4, 10),
+            [2, 3, 4, 5]
+        );
+        assert_eq!(
+            selection_indices("album", "album", 5, 2, 3, 10),
+            [2, 3, 4, 5]
+        );
+        assert_eq!(selection_indices("album", "album", 1, 1, 1, 3), [1]);
+    }
+
+    #[test]
+    fn selection_falls_back_outside_the_range_or_list() {
+        assert_eq!(selection_indices("album", "tracks", 0, 3, 1, 10), [1]);
+        assert_eq!(selection_indices("album", "album", 0, 3, 7, 10), [7]);
+        assert_eq!(selection_indices("", "album", 0, 3, 1, 10), [1]);
+        assert_eq!(
+            selection_indices("album", "album", 0, 9, 0, 4),
+            [0, 1, 2, 3]
+        );
     }
 }

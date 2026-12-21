@@ -354,6 +354,11 @@ export global App {
     // "fav", "search", "playlist", "home-played", "genre", "composer"
     callback track-activate(string, int);
     callback track-action(string, int, string);
+    // Contiguous multi-select (Shift+click). Empty sel-list: nothing selected.
+    // Anchor stays put; sel-end moves with each Shift+click on the same list.
+    in-out property <string> sel-list;
+    in-out property <int> sel-anchor;
+    in-out property <int> sel-end;
     callback album-activate(string);
     callback album-action(string, string);
     callback artist-activate(string);
