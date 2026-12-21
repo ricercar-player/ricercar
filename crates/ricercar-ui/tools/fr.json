@@ -547,5 +547,7 @@
 "Nothing new to add to “{name}”": "Rien de nouveau à ajouter à « {name} »",
 "“{title}” is already in “{name}”. Choose whether to add it again.": "« {title} » est déjà dans « {name} ». Choisissez s’il faut l’ajouter à nouveau.",
 "All {n} tracks are already in “{name}”. Choose whether to add them again.": "Les {n} titres sont déjà dans « {name} ». Choisissez s’il faut les ajouter à nouveau.",
-"{dup} of {total} tracks are already in “{name}”. Choose whether to skip them or add them again.": "{dup} titres sur {total} sont déjà dans « {name} ». Choisissez de les ignorer ou de les ajouter à nouveau."
+"{dup} of {total} tracks are already in “{name}”. Choose whether to skip them or add them again.": "{dup} titres sur {total} sont déjà dans « {name} ». Choisissez de les ignorer ou de les ajouter à nouveau.",
+"Sidebar": "Barre latérale",
+"Pages listed in the sidebar.": "Pages listées dans la barre latérale."
 }

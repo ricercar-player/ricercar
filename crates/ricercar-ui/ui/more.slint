@@ -697,6 +697,35 @@ export component SettingsPage inherits PageScroll {
         }
 
         Group {
+            title: @tr("Sidebar");
+            subtitle: @tr("Pages listed in the sidebar.");
+            Row {
+                label: @tr("Tracks");
+                Toggle { checked <=> App.show-tracks; toggled => { App.settings-changed(); } }
+            }
+            Divider { }
+            Row {
+                label: @tr("Genres");
+                Toggle { checked <=> App.show-genres; toggled => { App.settings-changed(); } }
+            }
+            Divider { }
+            Row {
+                label: @tr("Composers");
+                Toggle { checked <=> App.show-composers; toggled => { App.settings-changed(); } }
+            }
+            Divider { }
+            Row {
+                label: @tr("Favorites");
+                Toggle { checked <=> App.show-favorites; toggled => { App.settings-changed(); } }
+            }
+            Divider { }
+            Row {
+                label: @tr("Radio");
+                Toggle { checked <=> App.show-radio; toggled => { App.settings-changed(); } }
+            }
+        }
+
+        Group {
             title: @tr("Keyboard");
             Row { label: @tr("Play / pause"); Text { text: @tr("Space"); color: Theme.text2; font-size: Theme.fs-sm; vertical-alignment: center; } }
             Divider { }

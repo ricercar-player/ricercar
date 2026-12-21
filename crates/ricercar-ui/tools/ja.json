@@ -542,5 +542,7 @@
 "Nothing new to add to “{name}”": "“{name}” に追加する新しい曲はありません",
 "“{title}” is already in “{name}”. Choose whether to add it again.": "“{title}” は既に “{name}” にあります。もう一度追加するか選んでください。",
 "All {n} tracks are already in “{name}”. Choose whether to add them again.": "{n} 曲すべてが既に “{name}” にあります。もう一度追加するか選んでください。",
-"{dup} of {total} tracks are already in “{name}”. Choose whether to skip them or add them again.": "{total} 曲中 {dup} 曲が既に “{name}” にあります。スキップするかもう一度追加するか選んでください。"
+"{dup} of {total} tracks are already in “{name}”. Choose whether to skip them or add them again.": "{total} 曲中 {dup} 曲が既に “{name}” にあります。スキップするかもう一度追加するか選んでください。",
+"Sidebar": "サイドバー",
+"Pages listed in the sidebar.": "サイドバーに表示するページ。"
 }

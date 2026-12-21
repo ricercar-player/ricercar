@@ -204,35 +204,35 @@ export component Sidebar inherits Rectangle {
                     active: App.page == Page.artists || App.page == Page.artist;
                     clicked => { App.navigate(Page.artists, ""); }
                 }
-                NavItem {
+                if App.show-tracks: NavItem {
                     compact: root.compact;
                     icon: Icons.music;
                     text: @tr("Tracks");
                     active: App.page == Page.tracks;
                     clicked => { App.navigate(Page.tracks, ""); }
                 }
-                NavItem {
+                if App.show-genres: NavItem {
                     compact: root.compact;
                     icon: Icons.tag;
                     text: @tr("Genres");
                     active: App.page == Page.genres || App.page == Page.genre;
                     clicked => { App.navigate(Page.genres, ""); }
                 }
-                NavItem {
+                if App.show-composers: NavItem {
                     compact: root.compact;
                     icon: Icons.feather;
                     text: @tr("Composers");
                     active: App.page == Page.composers || App.page == Page.composer;
                     clicked => { App.navigate(Page.composers, ""); }
                 }
-                NavItem {
+                if App.show-favorites: NavItem {
                     compact: root.compact;
                     icon: Icons.heart;
                     text: @tr("Favorites");
                     active: App.page == Page.favorites;
                     clicked => { App.navigate(Page.favorites, ""); }
                 }
-                NavItem {
+                if App.show-radio: NavItem {
                     compact: root.compact;
                     icon: Icons.radio;
                     text: @tr("Radio");
@@ -278,14 +278,36 @@ export component Sidebar inherits Rectangle {
                     padding-left: 12px;
                     padding-right: 4px;
                     height: compact ? 28px : 30px;
-                    Text {
-                        text: @tr("Playlists");
-                        font-size: Theme.fs-xs;
-                        font-weight: 700;
-                        letter-spacing: 0.6px;
-                        color: Theme.text3;
-                        vertical-alignment: center;
+                    // The header folds the list away, and opens it again.
+                    fold := Rectangle {
                         horizontal-stretch: 1;
+                        accessible-role: button;
+                        accessible-label: @tr("Playlists");
+                        accessible-expandable: true;
+                        accessible-expanded: !App.playlists-collapsed;
+                        accessible-action-default => { App.playlists-collapsed = !App.playlists-collapsed; }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            alignment: start;
+                            Text {
+                                text: @tr("Playlists");
+                                font-size: Theme.fs-xs;
+                                font-weight: 700;
+                                letter-spacing: 0.6px;
+                                color: fold-ta.has-hover ? Theme.text2 : Theme.text3;
+                                vertical-alignment: center;
+                            }
+                            Icon {
+                                y: (parent.height - self.height) / 2;
+                                source: App.playlists-collapsed ? Icons.chevron-right : Icons.chevron-down;
+                                size: 14px;
+                                tint: fold-ta.has-hover ? Theme.text2 : Theme.text3;
+                            }
+                        }
+                        fold-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { App.playlists-collapsed = !App.playlists-collapsed; }
+                        }
                     }
                     if App.plugin-library: IconButton {
                         icon: Icons.refresh-cw;
@@ -302,26 +324,29 @@ export component Sidebar inherits Rectangle {
                         clicked => { root.new-playlist(); }
                     }
                 }
-                for p in App.playlists: NavItem {
-                    compact: root.compact;
-                    icon: Icons.list-music;
-                    text: p.name;
-                    trailing: p.tracks;
-                    active: App.page == Page.playlist && App.pl-id == p.id;
-                    clicked => { App.navigate(Page.playlist, p.id); }
-                }
-                for p in App.plugin-playlists: NavItem {
-                    compact: root.compact;
-                    icon: Icons.list-music;
-                    text: p.title;
-                    trailing: p.source;
-                    active: App.page == Page.browse && App.br-arg == p.arg;
-                    clicked => { App.navigate(Page.browse, p.arg); }
-                }
-                if App.playlists.length == 0 && App.plugin-playlists.length == 0: Text {
-                    text: "   " + @tr("No playlists yet");
-                    font-size: Theme.fs-sm;
-                    color: Theme.text3;
+                if !App.playlists-collapsed: VerticalLayout {
+                    spacing: compact ? 1px : 2px;
+                    for p in App.playlists: NavItem {
+                        compact: root.compact;
+                        icon: Icons.list-music;
+                        text: p.name;
+                        trailing: p.tracks;
+                        active: App.page == Page.playlist && App.pl-id == p.id;
+                        clicked => { App.navigate(Page.playlist, p.id); }
+                    }
+                    for p in App.plugin-playlists: NavItem {
+                        compact: root.compact;
+                        icon: Icons.list-music;
+                        text: p.title;
+                        trailing: p.source;
+                        active: App.page == Page.browse && App.br-arg == p.arg;
+                        clicked => { App.navigate(Page.browse, p.arg); }
+                    }
+                    if App.playlists.length == 0 && App.plugin-playlists.length == 0: Text {
+                        text: "   " + @tr("No playlists yet");
+                        font-size: Theme.fs-sm;
+                        color: Theme.text3;
+                    }
                 }
             }
         }

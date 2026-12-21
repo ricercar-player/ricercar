@@ -198,6 +198,9 @@ pub struct UiConfig {
     /// Light up the words of lyrics that only time their lines, at an
     /// estimated pace (display only).
     pub estimate_word_timing: bool,
+    /// Sidebar links not shown: any of "tracks", "genres", "composers",
+    /// "favorites", "radio".
+    pub sidebar_hidden: Vec<String>,
 }
 
 impl UiConfig {
@@ -220,6 +223,7 @@ impl Default for UiConfig {
             language: String::new(),
             setup_done: None,
             estimate_word_timing: false,
+            sidebar_hidden: Vec::new(),
         }
     }
 }
@@ -522,6 +526,17 @@ mod tests {
         c.save(&p).unwrap();
         assert!(text_of(&p).contains("estimate_word_timing = true"));
         assert_eq!(Config::load(&p), c);
+    }
+
+    #[test]
+    fn sidebar_hidden_round_trips() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("config.toml");
+        let mut c = Config::default();
+        assert!(c.ui.sidebar_hidden.is_empty());
+        c.ui.sidebar_hidden = vec!["radio".into(), "composers".into()];
+        c.save(&p).unwrap();
+        assert_eq!(Config::load(&p).ui.sidebar_hidden, ["radio", "composers"]);
     }
 
     #[test]

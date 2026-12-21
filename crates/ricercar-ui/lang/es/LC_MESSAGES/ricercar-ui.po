@@ -747,6 +747,34 @@ msgid "Track change notifications"
 msgstr "Notificaciones de cambio de canción"
 
 msgctxt "SettingsPage"
+msgid "Sidebar"
+msgstr "Barra lateral"
+
+msgctxt "SettingsPage"
+msgid "Pages listed in the sidebar."
+msgstr "Páginas que aparecen en la barra lateral."
+
+msgctxt "SettingsPage"
+msgid "Tracks"
+msgstr "Canciones"
+
+msgctxt "SettingsPage"
+msgid "Genres"
+msgstr "Géneros"
+
+msgctxt "SettingsPage"
+msgid "Composers"
+msgstr "Compositores"
+
+msgctxt "SettingsPage"
+msgid "Favorites"
+msgstr "Favoritos"
+
+msgctxt "SettingsPage"
+msgid "Radio"
+msgstr "Radio"
+
+msgctxt "SettingsPage"
 msgid "Keyboard"
 msgstr "Teclado"
 

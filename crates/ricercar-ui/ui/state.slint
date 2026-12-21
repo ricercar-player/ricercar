@@ -642,6 +642,14 @@ export global App {
     out property <[string]> language-names: [@tr("System"), "English", "Français", "Deutsch", "Español", "Italiano", "日本語"];
     in-out property <bool> adaptive-colors: true;
     in-out property <bool> estimate-word-timing;
+    // Sidebar links the user keeps (Settings → Sidebar), and the playlist
+    // list folded under its header.
+    in-out property <bool> show-tracks: true;
+    in-out property <bool> show-genres: true;
+    in-out property <bool> show-composers: true;
+    in-out property <bool> show-favorites: true;
+    in-out property <bool> show-radio: true;
+    in-out property <bool> playlists-collapsed;
     in-out property <int> accent-choice;
     in property <string> version;
     // scroll the settings page to its end (the screenshot tour shows About)

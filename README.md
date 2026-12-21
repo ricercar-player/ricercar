@@ -484,6 +484,7 @@ close_to_tray = false
 language = ""              # en, fr, de, es, it, ja; empty follows the system
 setup_done = false         # the setup assistant was finished or skipped
 estimate_word_timing = false # light up words of line-timed lyrics at an estimated pace
+sidebar_hidden = []        # links to hide: "tracks", "genres", "composers", "favorites", "radio"
 
 [scrobble]
 listenbrainz_token = ""

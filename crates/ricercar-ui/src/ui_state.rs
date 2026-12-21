@@ -34,6 +34,8 @@ pub struct UiState {
     pub queue_open: bool,
     /// Logical width of the sidebar.
     pub sidebar_width: f32,
+    /// The sidebar's playlist list is folded.
+    pub playlists_collapsed: bool,
     /// Most recent first.
     pub recent_searches: Vec<String>,
     /// Last known capabilities of each hw: device.
@@ -63,6 +65,7 @@ impl Default for UiState {
             albums_hires_only: false,
             queue_open: false,
             sidebar_width: SIDEBAR_DEFAULT,
+            playlists_collapsed: false,
             recent_searches: Vec::new(),
             dac_caps: Default::default(),
             device_names: Vec::new(),
@@ -247,6 +250,7 @@ mod tests {
             albums_hires_only: true,
             queue_open: true,
             sidebar_width: 312.0,
+            playlists_collapsed: true,
             recent_searches: vec!["bach".into()],
             ..Default::default()
         };

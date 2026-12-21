@@ -379,6 +379,12 @@ pub fn load_settings(ui: &Rc<Ui>) {
     app.set_ui_language(crate::text::language_index(&cfg.ui.language));
     app.set_adaptive_colors(cfg.ui.adaptive_colors);
     app.set_estimate_word_timing(cfg.ui.estimate_word_timing);
+    let shown = |name: &str| !cfg.ui.sidebar_hidden.iter().any(|h| h == name);
+    app.set_show_tracks(shown("tracks"));
+    app.set_show_genres(shown("genres"));
+    app.set_show_composers(shown("composers"));
+    app.set_show_favorites(shown("favorites"));
+    app.set_show_radio(shown("radio"));
     app.set_accent_choice(
         ACCENTS
             .iter()
@@ -861,6 +867,17 @@ fn settings_changed(ui: &Rc<Ui>) {
         };
         c.ui.adaptive_colors = app.get_adaptive_colors();
         c.ui.estimate_word_timing = app.get_estimate_word_timing();
+        c.ui.sidebar_hidden = [
+            ("tracks", app.get_show_tracks()),
+            ("genres", app.get_show_genres()),
+            ("composers", app.get_show_composers()),
+            ("favorites", app.get_show_favorites()),
+            ("radio", app.get_show_radio()),
+        ]
+        .into_iter()
+        .filter(|(_, shown)| !shown)
+        .map(|(name, _)| name.to_string())
+        .collect();
         c.ui.accent = accent.into();
         c.ui.language = crate::text::language_pref(app.get_ui_language()).into();
     });

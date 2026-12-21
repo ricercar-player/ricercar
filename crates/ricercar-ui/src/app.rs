@@ -975,6 +975,7 @@ fn restore_state(ui: &Rc<Ui>) -> (Page, String) {
     app.set_albums_hires_only(st.albums_hires_only);
     app.set_queue_open(st.queue_open);
     app.set_sidebar_width(crate::ui_state::sidebar_width(&st));
+    app.set_playlists_collapsed(st.playlists_collapsed);
     let win = ui.window.window();
     if let Some(w) = &st.window {
         if let Some((width, height)) = crate::ui_state::usable_size(w) {
@@ -1032,6 +1033,7 @@ pub fn current_state(ui: &Ui) -> UiState {
         albums_hires_only: app.get_albums_hires_only(),
         queue_open: app.get_queue_open(),
         sidebar_width: app.get_sidebar_width(),
+        playlists_collapsed: app.get_playlists_collapsed(),
         recent_searches: saved.recent_searches,
         dac_caps: saved.dac_caps,
         device_names: saved.device_names,

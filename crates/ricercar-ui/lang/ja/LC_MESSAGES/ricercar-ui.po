@@ -744,6 +744,34 @@ msgid "Track change notifications"
 msgstr "曲の切り替え時に通知"
 
 msgctxt "SettingsPage"
+msgid "Sidebar"
+msgstr "サイドバー"
+
+msgctxt "SettingsPage"
+msgid "Pages listed in the sidebar."
+msgstr "サイドバーに表示するページ。"
+
+msgctxt "SettingsPage"
+msgid "Tracks"
+msgstr "曲"
+
+msgctxt "SettingsPage"
+msgid "Genres"
+msgstr "ジャンル"
+
+msgctxt "SettingsPage"
+msgid "Composers"
+msgstr "作曲家"
+
+msgctxt "SettingsPage"
+msgid "Favorites"
+msgstr "お気に入り"
+
+msgctxt "SettingsPage"
+msgid "Radio"
+msgstr "ラジオ"
+
+msgctxt "SettingsPage"
 msgid "Keyboard"
 msgstr "キーボード"
 
