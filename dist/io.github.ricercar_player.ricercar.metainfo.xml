@@ -55,23 +55,29 @@
   <screenshots>
     <screenshot type="default">
       <caption>Home</caption>
-      <image>https://raw.githubusercontent.com/ricercar-player/ricercar/v0.11.0/docs/screenshots/home.jpg</image>
+      <image>https://raw.githubusercontent.com/ricercar-player/ricercar/v0.11.1/docs/screenshots/home.jpg</image>
     </screenshot>
     <screenshot>
       <caption>An album</caption>
-      <image>https://raw.githubusercontent.com/ricercar-player/ricercar/v0.11.0/docs/screenshots/album.jpg</image>
+      <image>https://raw.githubusercontent.com/ricercar-player/ricercar/v0.11.1/docs/screenshots/album.jpg</image>
     </screenshot>
     <screenshot>
       <caption>Synced lyrics</caption>
-      <image>https://raw.githubusercontent.com/ricercar-player/ricercar/v0.11.0/docs/screenshots/lyrics.jpg</image>
+      <image>https://raw.githubusercontent.com/ricercar-player/ricercar/v0.11.1/docs/screenshots/lyrics.jpg</image>
     </screenshot>
     <screenshot>
       <caption>The signal path, from file to DAC</caption>
-      <image>https://raw.githubusercontent.com/ricercar-player/ricercar/v0.11.0/docs/screenshots/signal-path.jpg</image>
+      <image>https://raw.githubusercontent.com/ricercar-player/ricercar/v0.11.1/docs/screenshots/signal-path.jpg</image>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.11.1" date="2026-12-21">
+      <description>
+        <p>Select a range of tracks with Shift+click and play, queue or add them to a playlist at once; a warning before adding tracks already in a playlist; fold the sidebar's playlists and hide the links you do not use.</p>
+      </description>
+      <url type="details">https://github.com/ricercar-player/ricercar/releases/tag/v0.11.1</url>
+    </release>
     <release version="0.11.0" date="2026-12-16">
       <description>
         <p>Browse DLNA media servers from the sidebar; play the queue on UPnP network streamers, files sent unchanged; Opus playback; add to playlist from the queue; graphics tablets on Wayland; the window fits small screens; MP3s with a large embedded cover open again.</p>
