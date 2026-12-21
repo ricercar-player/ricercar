@@ -3,14 +3,14 @@
 //! and what plugins learn about the output. Plugin calls block, so they run
 //! on worker threads and come back through `post`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Instant;
 
 use ricercar_core::library::Track;
 use ricercar_core::playlist_sort::PlaylistSort;
 use ricercar_core::plugin::{
-    AuthState, Item, ItemKind, PluginError, PluginStatus, RunState, catalog, source,
+    AuthState, Item, ItemKind, PluginError, PluginStatus, RunState, TRACKS_MAX, catalog, source,
 };
 use ricercar_core::{PlayContext, TrackInfo};
 use slint::{ComponentHandle, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
@@ -1507,8 +1507,37 @@ pub fn create_playlist(ui: &Ui, location: i32, name: &str, pending: i32) {
     });
 }
 
+fn plugin_playlist_title(ui: &Ui, id: &str, reference: &str) -> String {
+    ui.plugins
+        .borrow()
+        .libs
+        .iter()
+        .find(|l| l.id == id)
+        .and_then(|l| l.playlists.iter().find(|p| p.reference == reference))
+        .map(|p| p.title.clone())
+        .unwrap_or_default()
+}
+
+/// Keys of a plugin playlist already open on the browse page, when the
+/// whole list is loaded. Incomplete pages force a fresh fetch.
+fn cached_plugin_playlist_keys(ui: &Ui, id: &str, reference: &str) -> Option<HashSet<String>> {
+    if !browsing(ui, id, reference) || ui.app().get_br_more() {
+        return None;
+    }
+    Some(
+        ui.st
+            .borrow()
+            .lists
+            .get("browse")
+            .into_iter()
+            .flatten()
+            .filter_map(|t| crate::views::playlist_key(t).map(str::to_owned))
+            .collect(),
+    )
+}
+
 /// Append tracks to a plugin playlist (`target`: `<id>SEP<ref>`). Only
-/// tracks of that plugin go there.
+/// tracks of that plugin go there. Warns when some are already listed.
 pub fn add_to_playlist(ui: &Ui, target: &str, tracks: &[Track]) {
     let Some((id, reference)) = target.split_once(SEP) else {
         return;
@@ -1522,6 +1551,38 @@ pub fn add_to_playlist(ui: &Ui, target: &str, tracks: &[Track]) {
         );
         return;
     }
+    let name = plugin_playlist_title(ui, id, reference);
+    let pl_target = format!("{PL_TARGET}{target}");
+    if let Some(existing) = cached_plugin_playlist_keys(ui, id, reference) {
+        crate::views::offer_playlist_add(ui, &pl_target, &name, tracks, &existing);
+        return;
+    }
+    let tracks = tracks.to_vec();
+    let (h, id, reference, name, pl_target) = (
+        host(ui),
+        id.to_string(),
+        reference.to_string(),
+        name,
+        pl_target,
+    );
+    std::thread::spawn(move || {
+        let existing: HashSet<String> = h
+            .playable_tracks(&id, &reference, TRACKS_MAX)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|i| i.uri)
+            .collect();
+        post(move |ui| {
+            crate::views::offer_playlist_add(ui, &pl_target, &name, &tracks, &existing);
+        });
+    });
+}
+
+/// Write tracks to a plugin playlist with no duplicate prompt.
+pub fn commit_plugin_playlist_add(ui: &Ui, target: &str, tracks: &[Track]) {
+    let Some((id, reference)) = target.split_once(SEP) else {
+        return;
+    };
     let uris: Vec<String> = tracks.iter().map(|t| t.path.clone()).collect();
     let (h, id, reference) = (host(ui), id.to_string(), reference.to_string());
     std::thread::spawn(move || {
@@ -1538,15 +1599,7 @@ pub fn add_to_playlist(ui: &Ui, target: &str, tracks: &[Track]) {
                 if browsing(ui, &id, &reference) {
                     refresh_browse(ui);
                 }
-                let name = ui
-                    .plugins
-                    .borrow()
-                    .libs
-                    .iter()
-                    .find(|l| l.id == id)
-                    .and_then(|l| l.playlists.iter().find(|p| p.reference == reference))
-                    .map(|p| p.title.clone())
-                    .unwrap_or_default();
+                let name = plugin_playlist_title(ui, &id, &reference);
                 ui.toast(format!("+ {name}"), false);
             }
             Err(e) => ui.toast(error_text(&name_of(ui, &id), &e), true),

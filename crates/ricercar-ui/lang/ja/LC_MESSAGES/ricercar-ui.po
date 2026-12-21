@@ -49,6 +49,26 @@ msgid "Install"
 msgstr "インストール"
 
 msgctxt "MainWindow"
+msgid "Already in this playlist"
+msgstr "このプレイリストに既にあります"
+
+msgctxt "MainWindow"
+msgid "Add"
+msgstr "追加"
+
+msgctxt "MainWindow"
+msgid "Duplicates"
+msgstr "重複"
+
+msgctxt "MainWindow"
+msgid "Skip duplicates"
+msgstr "重複をスキップ"
+
+msgctxt "MainWindow"
+msgid "Add anyway"
+msgstr "それでも追加"
+
+msgctxt "MainWindow"
 msgid "Add a plugin from a link"
 msgstr "リンクからプラグインを追加"
 
@@ -67,10 +87,6 @@ msgstr "音楽フォルダを追加"
 msgctxt "MainWindow"
 msgid "No folder picker is available on this desktop (is xdg-desktop-portal installed?). Type the folder's path instead."
 msgstr "このデスクトップではフォルダ選択ダイアログを利用できません（xdg-desktop-portal はインストールされていますか？）。代わりにフォルダのパスを入力してください。"
-
-msgctxt "MainWindow"
-msgid "Add"
-msgstr "追加"
 
 msgctxt "Sidebar"
 msgid "Search"

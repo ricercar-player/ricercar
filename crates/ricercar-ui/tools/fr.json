@@ -128,7 +128,10 @@
 "Once a day at startup, ask GitHub whether a new ricercar is out, and check installed plugins against the catalogue. Nothing is installed without you.": "Une fois par jour au démarrage, demander à GitHub si une nouvelle version de ricercar est sortie, et comparer les plugins installés au catalogue. Rien n’est installé sans vous.",
 "ricercar {} is available": "ricercar {} est disponible",
 "What's new": "Nouveautés",
-"{n} update available": ["{n} mise à jour disponible", "{n} mises à jour disponibles"],
+"{n} update available": [
+"{n} mise à jour disponible",
+"{n} mises à jour disponibles"
+],
 "Every sample reaches the DAC exactly as it is in the file.": "Chaque échantillon arrive au DAC exactement tel qu'il est dans le fichier.",
 "Volume below 100 %, ReplayGain, mute or a shared (non hw:) device alters the samples.": "Un volume sous 100 %, le ReplayGain, la sourdine ou un périphérique partagé (non hw:) altèrent les échantillons.",
 "bit-perfect": "bit-perfect",
@@ -196,9 +199,18 @@
 "Results for “{}”": "Résultats pour « {} »",
 "No results": "Aucun résultat",
 "Nothing in your library matches. Check the spelling, or try fewer words.": "Rien ne correspond dans votre bibliothèque. Vérifiez l'orthographe ou essayez moins de mots.",
-"{n} track indexed": ["{n} titre indexé", "{n} titres indexés"],
-"{n} track": ["{n} titre", "{n} titres"],
-"{n} album": ["{n} album", "{n} albums"],
+"{n} track indexed": [
+"{n} titre indexé",
+"{n} titres indexés"
+],
+"{n} track": [
+"{n} titre",
+"{n} titres"
+],
+"{n} album": [
+"{n} album",
+"{n} albums"
+],
 "Pause": "Pause",
 "Paused": "En pause",
 "Open album": "Ouvrir l'album",
@@ -254,7 +266,10 @@
 "Read the list of community plugins from GitHub when you open the Plugins page.": "Lire la liste des plugins communautaires sur GitHub à l'ouverture de la page Plugins.",
 "Repository": "Dépôt",
 "Update": "Mettre à jour",
-"{n} plugin": ["{n} plugin", "{n} plugins"],
+"{n} plugin": [
+"{n} plugin",
+"{n} plugins"
+],
 "Software update": "Mise à jour du logiciel",
 "ricercar is up to date.": "ricercar est à jour.",
 "ricercar {} is available.": "ricercar {} est disponible.",
@@ -523,5 +538,14 @@
 "Transport": "Transport",
 "HTTP (ricercar)": "HTTP (ricercar)",
 "HTTP": "HTTP",
-"decoded and played by the device, not bit-perfect": "décodé et lu par l'appareil, pas bit-perfect"
+"decoded and played by the device, not bit-perfect": "décodé et lu par l'appareil, pas bit-perfect",
+"Already in this playlist": "Déjà dans cette playlist",
+"Duplicates": "Doublons",
+"Skip duplicates": "Ignorer les doublons",
+"Add anyway": "Ajouter quand même",
+"Nothing new to add": "Rien de nouveau à ajouter",
+"Nothing new to add to “{name}”": "Rien de nouveau à ajouter à « {name} »",
+"“{title}” is already in “{name}”. Choose whether to add it again.": "« {title} » est déjà dans « {name} ». Choisissez s’il faut l’ajouter à nouveau.",
+"All {n} tracks are already in “{name}”. Choose whether to add them again.": "Les {n} titres sont déjà dans « {name} ». Choisissez s’il faut les ajouter à nouveau.",
+"{dup} of {total} tracks are already in “{name}”. Choose whether to skip them or add them again.": "{dup} titres sur {total} sont déjà dans « {name} ». Choisissez de les ignorer ou de les ajouter à nouveau."
 }
