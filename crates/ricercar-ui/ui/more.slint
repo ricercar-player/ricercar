@@ -211,6 +211,12 @@ export component RadioPage inherits PageScroll {
 
 // ------------------------------------------------------------------ settings
 
+// Label column of a settings row, before its controls. Taken from the page
+// width: a width derived from the row itself loops with the wrapped height.
+global SettingsLayout {
+    in-out property <length> label-space: 700px;
+}
+
 component Group inherits VerticalLayout {
     in property <string> title;
     in property <string> subtitle;
@@ -234,23 +240,31 @@ component Group inherits VerticalLayout {
 component Row inherits HorizontalLayout {
     in property <string> label;
     in property <string> hint;
+    // Room kept for the controls. A constant, so the text width does not
+    // depend on the row's own layout. 56px covers a toggle.
+    in property <length> reserve: 56px;
     padding-left: 16px;
     padding-right: 16px;
     padding-top: 10px;
     padding-bottom: 10px;
     spacing: 24px;
-    min-height: 56px;
-    VerticalLayout {
+    // The wrapped hint reports its full height, but the row was keeping a
+    // one-line height and the last line sat on the card edge.
+    min-height: max(56px, labels.preferred-height + 20px);
+    // Width on the text itself: a wrapped line then counts in the row height.
+    // The width comes from the page, not from this row, so layout cannot loop.
+    private property <length> text-w: max(120px, SettingsLayout.label-space - root.reserve);
+    labels := VerticalLayout {
+        width: text-w;
+        horizontal-stretch: 0;
         alignment: center;
         spacing: 2px;
-        horizontal-stretch: 1;
-        // Stretch the wrapping lines to the column. Without a width, the row
-        // keeps a one-line height and the last line sits on the card edge.
-        Text { horizontal-stretch: 1; min-width: 80px; text: label; font-size: Theme.fs-md; font-weight: 500; color: Theme.text; wrap: word-wrap; }
-        if hint != "": Text { horizontal-stretch: 1; min-width: 80px; text: hint; font-size: Theme.fs-sm; color: Theme.text2; wrap: word-wrap; }
+        Text { width: text-w; height: self.preferred-height; text: label; font-size: Theme.fs-md; font-weight: 500; color: Theme.text; wrap: word-wrap; }
+        if hint != "": Text { width: text-w; height: self.preferred-height; text: hint; font-size: Theme.fs-sm; color: Theme.text2; wrap: word-wrap; }
     }
     // Controls are centred on the row, whatever their own heights.
-    VerticalLayout {
+    controls := VerticalLayout {
+        horizontal-stretch: 0;
         alignment: center;
         HorizontalLayout {
             alignment: end;
@@ -332,6 +346,21 @@ export component SettingsPage inherits PageScroll {
         if want-end { self.scroll-y = self.max-scroll; }
     }
     private property <[color]> accents: [#d4a35a, #e0785a, #d66a9c, #8b7cf6, #4f9cf0, #3fb8a8, #7cc46a];
+    // Page padding 32×2, card padding 4×2, row padding 16×2, gap before the controls.
+    // Taken from the page width: the content column grows with its children,
+    // so its width cannot be the source.
+    function sync-label-space() {
+        SettingsLayout.label-space = max(200px, min(root.width, 860px) - 64px - 8px - 32px - 24px);
+    }
+    changed width => { root.sync-label-space(); }
+    Timer {
+        interval: 30ms;
+        running: true;
+        triggered => {
+            root.sync-label-space();
+            self.running = false;
+        }
+    }
     VerticalLayout {
         padding-left: 32px;
         padding-right: 32px;
@@ -350,6 +379,7 @@ export component SettingsPage inherits PageScroll {
             title: @tr("Setup assistant");
             Row {
                 label: @tr("Language, music folders, plugins and audio output, step by step.");
+                reserve: 140px;
                 Button { text: @tr("Open"); clicked => { App.setup-start(); } }
             }
         }
@@ -406,12 +436,14 @@ export component SettingsPage inherits PageScroll {
             Row {
                 label: @tr("Rescan devices");
                 hint: @tr("After plugging in a USB DAC.");
+                reserve: 150px;
                 Button { text: @tr("Refresh"); icon: Icons.refresh-cw; clicked => { App.refresh-devices(); } }
             }
             Divider { }
             Row {
                 label: @tr("ReplayGain");
                 hint: @tr("Evens out loudness between tracks. Any gain makes playback non bit-perfect.");
+                reserve: 280px;
                 Segmented {
                     options: [@tr("Off"), @tr("Track"), @tr("Album"), @tr("Auto")];
                     selected <=> App.replaygain;
@@ -422,6 +454,7 @@ export component SettingsPage inherits PageScroll {
             if App.replaygain > 0: Row {
                 label: @tr("Preamp: {} dB", round(App.preamp * 10) / 10);
                 hint: @tr("Added to the ReplayGain value.");
+                reserve: 220px;
                 Slider {
                     width: 200px;
                     minimum: -12;
@@ -457,6 +490,7 @@ export component SettingsPage inherits PageScroll {
                 if i > 0: Divider { }
                 Row {
                     label: r;
+                    reserve: 48px;
                     IconButton {
                         icon: Icons.x;
                         tooltip: @tr("Remove folder");
@@ -468,6 +502,7 @@ export component SettingsPage inherits PageScroll {
             Row {
                 label: App.roots.length == 0 ? @tr("No music folder yet") : @tr("{n} track indexed" | "{n} tracks indexed" % App.lib-tracks);
                 hint: App.scanning ? @tr("Indexing {} / {}", App.scan-done, App.scan-total) : "";
+                reserve: 280px;
                 Button { text: @tr("Rescan"); icon: Icons.refresh-cw; enabled: App.roots.length > 0 && !App.scanning; clicked => { App.rescan(); } }
                 Button { text: @tr("Add folder"); icon: Icons.folder-open; primary: true; clicked => { App.add-root(); } }
             }
@@ -481,6 +516,7 @@ export component SettingsPage inherits PageScroll {
             Row {
                 label: @tr("Import a playlist");
                 hint: @tr("M3U or M3U8 file; tracks outside your library are skipped.");
+                reserve: 150px;
                 Button { text: @tr("Import"); icon: Icons.download; clicked => { App.playlist-import(); } }
             }
         }
@@ -490,6 +526,7 @@ export component SettingsPage inherits PageScroll {
             subtitle: @tr("Let apps on your phone (BubbleUPnP, Symfonium, mConnect…) play to this computer and browse your library.");
             Row {
                 label: @tr("Device name");
+                reserve: 240px;
                 TextField {
                     width: 220px;
                     text <=> App.renderer-name;
@@ -518,6 +555,7 @@ export component SettingsPage inherits PageScroll {
             if App.discover-enabled: Row {
                 label: @tr("Device addresses");
                 hint: @tr("When the search finds nothing (VLAN, container): addresses of device descriptions, separated by spaces.");
+                reserve: 280px;
                 TextField {
                     width: 260px;
                     placeholder: "http://192.168.1.20:8200/rootDesc.xml";
@@ -530,6 +568,7 @@ export component SettingsPage inherits PageScroll {
             Row {
                 label: @tr("Network interface");
                 hint: @tr("Where phones and other apps can reach ricercar. With a VPN or containers, pick your home network.");
+                reserve: 0px;
             }
             VerticalLayout {
                 padding-left: 16px;
@@ -554,13 +593,16 @@ export component SettingsPage inherits PageScroll {
             Row {
                 label: @tr("Installed plugins and community catalogue");
                 hint: App.plugin-rows.length == 0 ? @tr("None installed") : @tr("{n} plugin" | "{n} plugins" % App.plugin-rows.length);
+                reserve: 140px;
                 Button { text: @tr("Open"); icon: Icons.puzzle; clicked => { App.navigate(Page.plugins, ""); } }
             }
             Divider { }
             Row {
                 label: @tr("Artist source");
                 hint: @tr("When several sources have the same artist, artist pages use this one. You can still switch on the artist page.");
+                reserve: 240px;
                 Dropdown {
+                    width: 220px;
                     label: @tr("Artist source");
                     options: App.artist-source-options;
                     selected <=> App.artist-source;
@@ -575,6 +617,7 @@ export component SettingsPage inherits PageScroll {
             Row {
                 label: "ListenBrainz";
                 hint: App.lb-status;
+                reserve: 360px;
                 TextField {
                     width: 260px;
                     password: true;
@@ -589,6 +632,7 @@ export component SettingsPage inherits PageScroll {
             Row {
                 label: "Last.fm";
                 hint: App.lastfm-status;
+                reserve: 440px;
                 if !App.lastfm-pending && App.lastfm-status == "": TextField {
                     width: 150px;
                     placeholder: @tr("API key");
@@ -647,6 +691,7 @@ export component SettingsPage inherits PageScroll {
             title: @tr("Appearance");
             Row {
                 label: @tr("Language");
+                reserve: 220px;
                 Dropdown {
                     label: @tr("Language");
                     options: App.language-names;
@@ -657,6 +702,7 @@ export component SettingsPage inherits PageScroll {
             Divider { }
             Row {
                 label: @tr("Theme");
+                reserve: 180px;
                 Segmented {
                     options: [@tr("Dark"), @tr("Light")];
                     selected: App.theme-dark ? 0 : 1;
@@ -669,6 +715,7 @@ export component SettingsPage inherits PageScroll {
             Divider { }
             Row {
                 label: @tr("Accent colour");
+                reserve: 260px;
                 for c[i] in accents: Rectangle {
                     width: 26px;
                     height: 26px;
@@ -740,19 +787,19 @@ export component SettingsPage inherits PageScroll {
 
         Group {
             title: @tr("Keyboard");
-            Row { label: @tr("Play / pause"); Text { text: @tr("Space"); color: Theme.text2; font-size: Theme.fs-sm; vertical-alignment: center; } }
+            Row { label: @tr("Play / pause"); reserve: 140px; Text { text: @tr("Space"); color: Theme.text2; font-size: Theme.fs-sm; vertical-alignment: center; } }
             Divider { }
-            Row { label: @tr("Next / previous track"); Text { text: "Ctrl + → / ←"; color: Theme.text2; font-size: Theme.fs-sm; vertical-alignment: center; } }
+            Row { label: @tr("Next / previous track"); reserve: 140px; Text { text: "Ctrl + → / ←"; color: Theme.text2; font-size: Theme.fs-sm; vertical-alignment: center; } }
             Divider { }
-            Row { label: @tr("Seek 10 seconds"); Text { text: "→ / ←"; color: Theme.text2; font-size: Theme.fs-sm; vertical-alignment: center; } }
+            Row { label: @tr("Seek 10 seconds"); reserve: 140px; Text { text: "→ / ←"; color: Theme.text2; font-size: Theme.fs-sm; vertical-alignment: center; } }
             Divider { }
-            Row { label: @tr("Volume"); Text { text: "Ctrl + ↑ / ↓"; color: Theme.text2; font-size: Theme.fs-sm; vertical-alignment: center; } }
+            Row { label: @tr("Volume"); reserve: 140px; Text { text: "Ctrl + ↑ / ↓"; color: Theme.text2; font-size: Theme.fs-sm; vertical-alignment: center; } }
             Divider { }
-            Row { label: @tr("Search"); Text { text: "Ctrl + F"; color: Theme.text2; font-size: Theme.fs-sm; vertical-alignment: center; } }
+            Row { label: @tr("Search"); reserve: 140px; Text { text: "Ctrl + F"; color: Theme.text2; font-size: Theme.fs-sm; vertical-alignment: center; } }
             Divider { }
-            Row { label: @tr("Now playing / lyrics"); Text { text: "Ctrl + L"; color: Theme.text2; font-size: Theme.fs-sm; vertical-alignment: center; } }
+            Row { label: @tr("Now playing / lyrics"); reserve: 140px; Text { text: "Ctrl + L"; color: Theme.text2; font-size: Theme.fs-sm; vertical-alignment: center; } }
             Divider { }
-            Row { label: @tr("Queue"); Text { text: "Ctrl + Q"; color: Theme.text2; font-size: Theme.fs-sm; vertical-alignment: center; } }
+            Row { label: @tr("Queue"); reserve: 140px; Text { text: "Ctrl + Q"; color: Theme.text2; font-size: Theme.fs-sm; vertical-alignment: center; } }
         }
 
         Group {
@@ -760,6 +807,7 @@ export component SettingsPage inherits PageScroll {
             Row {
                 label: "ricercar " + App.version;
                 hint: @tr("A bit-perfect music player and network receiver for Linux. MIT licence. Not affiliated with any record label or streaming service.");
+                reserve: 140px;
                 Button { text: "GitHub"; clicked => { App.open-url("https://github.com/ricercar-player/ricercar"); } }
             }
             Divider { }
@@ -767,6 +815,7 @@ export component SettingsPage inherits PageScroll {
                 label: @tr("User interface");
                 min-height: 128px;
                 hint: @tr("Built with the Slint toolkit, used under its royalty-free licence. Third-party licences are installed with ricercar.");
+                reserve: 190px;
                 // Slint's own attribution, as its royalty-free licence asks.
                 Rectangle {
                     width: 176px;
@@ -777,6 +826,7 @@ export component SettingsPage inherits PageScroll {
             Divider { }
             Row {
                 label: @tr("Software update");
+                reserve: 300px;
                 hint: App.update-stage == 1 ? @tr("Checking…")
                     : App.update-stage == 2 ? @tr("ricercar is up to date.")
                     : App.update-stage == 3 ? (App.update-direct ? @tr("ricercar {} is available.", App.update-latest) : @tr("ricercar {} is available. Download it from its release page.", App.update-latest))
@@ -803,6 +853,7 @@ export component SettingsPage inherits PageScroll {
             Row {
                 label: @tr("Diagnostic report");
                 hint: @tr("For compatibility reports. Secrets are hidden.");
+                reserve: 400px;
                 Button { text: @tr("Open logs folder"); icon: Icons.folder-open; clicked => { App.open-logs(); } }
                 Button { text: @tr("Copy diagnostic report"); icon: Icons.info; clicked => { App.copy-report(); } }
             }
