@@ -362,6 +362,8 @@ export global App {
     callback album-activate(string);
     callback album-action(string, string);
     callback artist-activate(string);
+    // Plugin album artist link: browse argument of that artist.
+    callback artist-browse(string);
     in property <[MenuEntry]> track-menu;
     // The plugin item under the open context menu (set by `menu-opened`):
     // its own actions, shown below the host's, and whether "Go to album"
@@ -475,7 +477,11 @@ export global App {
     in property <string> ar-bio;
     in property <string> ar-bio-source;
     in property <string> ar-facts;
+    // Track-only shelves from plugin details ("Top tracks"), shown above the discography.
+    in property <[DetailShelf]> ar-hits;
     in property <[DetailShelf]> ar-related;
+    // Discography shows the five newest albums until View more.
+    in-out property <bool> ar-disco-all;
     // a plugin that knows this artist can start a radio from it
     in property <bool> ar-radio;
 

@@ -11,7 +11,7 @@ use ricercar_core::library::Track;
 use ricercar_core::plugin::{
     Item, ItemDetails, ItemKind, PluginStatus, RunState, Shelf, parse_plugin_uri, plugin_uri,
 };
-use slint::{ModelRc, VecModel};
+use slint::{Model, ModelRc, VecModel};
 
 use crate::app::{RowOpts, Rows, THUMB, TILE, Ui, model, post, track_rows, with_ui};
 use crate::images::Source;
@@ -89,7 +89,9 @@ pub fn clear_artist(ui: &Ui) {
     app.set_ar_bio("".into());
     app.set_ar_bio_source("".into());
     app.set_ar_facts("".into());
+    app.set_ar_hits(ModelRc::default());
     app.set_ar_related(ModelRc::default());
+    app.set_ar_disco_all(false);
     app.set_ar_radio(false);
 }
 
@@ -185,8 +187,17 @@ fn show_artist(ui: &Ui, id: &str, d: ItemDetails) {
     }
     app.set_ar_facts(facts_line(&d).into());
     let rows = shelves(ui, id, ARTIST_LISTS, &d.related);
-    app.set_ar_related(shelf_model(&rows));
-    ui.plugins.borrow_mut().details.artist = rows;
+    let (hits, rest): (Vec<_>, Vec<_>) = rows.into_iter().partition(track_shelf);
+    app.set_ar_hits(shelf_model(&hits));
+    app.set_ar_related(shelf_model(&rest));
+    let mut kept = hits;
+    kept.extend(rest);
+    ui.plugins.borrow_mut().details.artist = kept;
+}
+
+/// A related shelf that is only tracks, such as "Top tracks".
+fn track_shelf(s: &ShelfRows) -> bool {
+    s.tracks.row_count() > 0 && s.cards.row_count() == 0 && s.artists.row_count() == 0
 }
 
 /// "Label: Demo Records · Released: 2024".

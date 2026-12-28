@@ -1332,12 +1332,16 @@ msgid "Start radio"
 msgstr "ラジオを開始"
 
 msgctxt "ArtistPage"
+msgid "Most played"
+msgstr "よく聴く曲"
+
+msgctxt "ArtistPage"
 msgid "Discography"
 msgstr "ディスコグラフィ"
 
 msgctxt "ArtistPage"
-msgid "Most played"
-msgstr "よく聴く曲"
+msgid "View more"
+msgstr "もっと見る"
 
 msgctxt "ArtistPage"
 msgid "Also appears on"

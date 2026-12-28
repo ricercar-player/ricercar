@@ -319,11 +319,12 @@ Every entry a plugin returns is an **item**:
   mapped onto `TrackInfo`.
 - The resolved URL is **never** persisted. It is short-lived.
 - `album_ref`, `artist_ref` and `label_ref` are refs like `ref` (opaque,
-  ≤ 1 KiB, otherwise ignored), opened with `browse.list` in the host's
-  generic page: "Go to album", "Go to artist" and a link to the label.
-  Without them the host searches by name, which can pick a namesake. A
-  queued track keeps its `album_ref` and `artist_ref`, saved sessions
-  included.
+  ≤ 1 KiB, otherwise ignored). "Go to album" opens the album page.
+  "Go to artist" opens the artist page and uses `artist_ref` to load that
+  plugin artist. A label link opens `browse.list` in the host's generic
+  page. Without a ref the host searches by name, which can pick a
+  namesake. A queued track keeps its `album_ref` and `artist_ref`, saved
+  sessions included.
 - `favorite` lets the host show a filled or empty heart for plugins that
   declare `favorites`, and update it after `favorites.set`. Absent, the
   host shows no state; a plugin that knows an item is not a favourite sends
@@ -359,7 +360,7 @@ Every entry a plugin returns is an **item**:
 | `browse.root` | `{sections: [item], home?: [item]}`. `sections`: top-level entries shown under the plugin's name in the sidebar (e.g. "Favourites", "Playlists", "New releases"). `home` (optional, used with `library`): entries shown as shelves on the host's Home page (e.g. "New releases"); the host shows the first page of each. |
 | `browse.list {ref, offset, limit}` | `{items: [item], total?, has_more}`. Children of a browsable item. Pages of at most 200. |
 | `search {query, kinds?, offset, limit}` | `{groups: [{kind, items, total?, has_more}]}` |
-| `item.get {ref}` | One item, fresh. Used to refresh metadata of restored sessions, and to check that a playlist is editable. The host only calls it with the `ref` of items the plugin listed (tracks, albums, artists, playlists); refs that only appear in `actions`, `album_ref`, `artist_ref` or `label_ref` are opened with `browse.list` and need not work with `item.get`. |
+| `item.get {ref}` | One item, fresh. Used to refresh metadata of restored sessions, and to check that a playlist is editable. The host only calls it with the `ref` of items the plugin listed (tracks, albums, artists, playlists); refs that only appear in `actions`, `album_ref`, `artist_ref` or `label_ref` are opened with `browse.list` (and `item.details` for an artist) and need not work with `item.get`. |
 | `favorites.set {ref, on}` | Only with the `favorites` capability. |
 
 The host caches nothing beyond the current page and the cover images,

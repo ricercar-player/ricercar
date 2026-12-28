@@ -434,9 +434,29 @@ fn load_artist(ui: &Rc<Ui>, name: &str) {
     replace_list(ui, "artist-top", top);
     let own_rows: Vec<_> = own.iter().map(|a| album_card(ui, a, true)).collect();
     set_rows(&ui.models.ar_own, own_rows);
+    sort_artist_albums(ui);
     let app_rows: Vec<_> = appears.iter().map(|a| album_card(ui, a, true)).collect();
     set_rows(&ui.models.ar_appears, app_rows);
     crate::plugins::add_artist_albums(ui, name);
+}
+
+/// Discography order: newest year first, then title. Albums with no year
+/// sit after dated ones.
+pub fn sort_artist_albums(ui: &Ui) {
+    let model = &ui.models.ar_own;
+    let mut cards: Vec<crate::AlbumCard> = (0..model.row_count())
+        .filter_map(|i| model.row_data(i))
+        .collect();
+    cards.sort_by(|a, b| {
+        album_year(&b.year)
+            .cmp(&album_year(&a.year))
+            .then_with(|| a.title.cmp(&b.title))
+    });
+    model.set(cards);
+}
+
+fn album_year(year: &str) -> i32 {
+    year.parse().unwrap_or(0)
 }
 
 /// A composer's page: the albums with their works, then the works
@@ -1233,6 +1253,7 @@ pub fn wire(ui: &Rc<Ui>) {
         })
     });
     app.on_artist_activate(|name| with_ui(|ui| ui.navigate(Page::Artist, &name, true)));
+    app.on_artist_browse(|arg| with_ui(|ui| crate::plugins::open_artist_arg(ui, &arg)));
     app.on_track_activate(|list, i| with_ui(|ui| track_activate(ui, &list, i.max(0) as usize)));
     app.on_track_action(|list, i, a| with_ui(|ui| track_action(ui, &list, i.max(0) as usize, &a)));
     app.on_album_action(|id, a| with_ui(|ui| album_action(ui, &id, &a)));
@@ -1436,5 +1457,12 @@ mod tests {
             selection_indices("album", "album", 0, 9, 0, 4),
             [0, 1, 2, 3]
         );
+    }
+
+    #[test]
+    fn discography_puts_the_newest_year_first() {
+        let mut years = ["2019", "", "2024", "2021"];
+        years.sort_by_key(|y| std::cmp::Reverse(album_year(y)));
+        assert_eq!(years, ["2024", "2021", "2019", ""]);
     }
 }

@@ -111,6 +111,10 @@ pub struct PluginsView {
     pub action_serial: u64,
     /// Details on the artist and album pages, radios.
     pub details: crate::details::DetailsView,
+    /// Plugin artist the next artist page should load: plugin id, ref, name.
+    /// Set when navigation already knows the artist, so the page does not
+    /// depend on a search by name.
+    pub artist_open: Option<(String, String, String)>,
 }
 
 impl PluginsView {
@@ -2132,6 +2136,26 @@ pub fn open_track_artist(ui: &Rc<Ui>, info: &TrackInfo) {
     }
 }
 
+/// Open the artist page for a plugin artist whose ref is already known.
+pub fn open_plugin_artist(ui: &Rc<Ui>, id: &str, reference: &str, name: &str) {
+    ui.plugins.borrow_mut().artist_open =
+        Some((id.to_string(), reference.to_string(), name.to_string()));
+    ui.navigate(Page::Artist, name, true);
+}
+
+/// Artist page opened from a plugin browse argument (`id`, ref, title).
+pub fn open_artist_arg(ui: &Rc<Ui>, arg: &str) {
+    let Some((id, reference, title)) = parse_arg(arg) else {
+        return;
+    };
+    let name = if title.is_empty() {
+        crate::text::t("Artist").to_string()
+    } else {
+        title
+    };
+    open_plugin_artist(ui, &id, &reference, &name);
+}
+
 // ------------------------------------------------------------ libraries
 
 /// Plugin names by id.
@@ -2526,6 +2550,30 @@ pub fn add_artist_albums(ui: &Rc<Ui>, name: &str) {
         })
         .collect();
     let mut refs = refs;
+    let pinned = {
+        let mut pv = ui.plugins.borrow_mut();
+        match pv.artist_open.take() {
+            Some((id, reference, pinned_name)) if pinned_name.eq_ignore_ascii_case(name) => {
+                Some((id, reference))
+            }
+            _ => None,
+        }
+    };
+    if let Some((id, reference)) = &pinned {
+        refs.retain(|(pid, _, existing)| pid != id || existing == reference);
+        if !refs
+            .iter()
+            .any(|(pid, _, existing)| pid == id && existing == reference)
+        {
+            let pname = host(ui)
+                .statuses()
+                .into_iter()
+                .find(|s| s.id == *id)
+                .map(|s| s.name)
+                .unwrap_or_else(|| id.clone());
+            refs.insert(0, (id.clone(), pname, reference.clone()));
+        }
+    }
     for p in &ui.plugins.borrow().search {
         for a in p
             .artists
@@ -2609,6 +2657,7 @@ fn artist_albums(ui: &Ui, id: String, pname: String, name: String, reference: Op
                 app.set_ar_cover(ui.cover(&url, Source::Url(url.clone()), None, crate::app::LARGE));
             }
             ui.models.ar_own.extend(cards);
+            crate::views::sort_artist_albums(ui);
         });
     });
 }

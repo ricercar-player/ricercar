@@ -1339,12 +1339,16 @@ msgid "Start radio"
 msgstr "Radio starten"
 
 msgctxt "ArtistPage"
+msgid "Most played"
+msgstr "Meistgespielt"
+
+msgctxt "ArtistPage"
 msgid "Discography"
 msgstr "Diskografie"
 
 msgctxt "ArtistPage"
-msgid "Most played"
-msgstr "Meistgespielt"
+msgid "View more"
+msgstr "Mehr anzeigen"
 
 msgctxt "ArtistPage"
 msgid "Also appears on"
