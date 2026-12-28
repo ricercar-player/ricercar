@@ -244,8 +244,10 @@ component Row inherits HorizontalLayout {
         alignment: center;
         spacing: 2px;
         horizontal-stretch: 1;
-        Text { text: label; font-size: Theme.fs-md; font-weight: 500; color: Theme.text; wrap: word-wrap; }
-        if hint != "": Text { text: hint; font-size: Theme.fs-sm; color: Theme.text2; wrap: word-wrap; }
+        // Stretch the wrapping lines to the column. Without a width, the row
+        // keeps a one-line height and the last line sits on the card edge.
+        Text { horizontal-stretch: 1; min-width: 80px; text: label; font-size: Theme.fs-md; font-weight: 500; color: Theme.text; wrap: word-wrap; }
+        if hint != "": Text { horizontal-stretch: 1; min-width: 80px; text: hint; font-size: Theme.fs-sm; color: Theme.text2; wrap: word-wrap; }
     }
     // Controls are centred on the row, whatever their own heights.
     VerticalLayout {
