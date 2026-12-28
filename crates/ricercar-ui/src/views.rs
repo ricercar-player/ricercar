@@ -415,28 +415,41 @@ fn load_artist(ui: &Rc<Ui>, name: &str) {
     let (own, appears) = lib.artist_albums(name);
     let top = lib.artist_top_tracks(name, 5);
     crate::details::clear_artist(ui);
+    let local = !own.is_empty() || !appears.is_empty();
+    crate::plugins::begin_artist(ui, name, local);
+    let show_local = crate::plugins::artist_shows_local(ui);
     app.set_ar_name(name.into());
-    app.set_ar_albums((own.len()) as i32);
-    app.set_ar_tracks(own.iter().map(|a| a.track_count as i32).sum());
-    let cover = own.first().or(appears.first()).map(|a| {
-        ui.cover(
-            &a.id,
-            Source::Track {
-                key: a.id.clone(),
-                path: a.cover_path.clone().into(),
-            },
-            None,
-            crate::app::LARGE,
-        )
-    });
-    app.set_ar_cover(cover.unwrap_or_default());
-    set_rows(&ui.models.ar_top, track_rows(ui, &top, opts(true)));
-    replace_list(ui, "artist-top", top);
-    let own_rows: Vec<_> = own.iter().map(|a| album_card(ui, a, true)).collect();
-    set_rows(&ui.models.ar_own, own_rows);
-    sort_artist_albums(ui);
-    let app_rows: Vec<_> = appears.iter().map(|a| album_card(ui, a, true)).collect();
-    set_rows(&ui.models.ar_appears, app_rows);
+    if show_local {
+        app.set_ar_albums((own.len()) as i32);
+        app.set_ar_tracks(own.iter().map(|a| a.track_count as i32).sum());
+        let cover = own.first().or(appears.first()).map(|a| {
+            ui.cover(
+                &a.id,
+                Source::Track {
+                    key: a.id.clone(),
+                    path: a.cover_path.clone().into(),
+                },
+                None,
+                crate::app::LARGE,
+            )
+        });
+        app.set_ar_cover(cover.unwrap_or_default());
+        set_rows(&ui.models.ar_top, track_rows(ui, &top, opts(true)));
+        replace_list(ui, "artist-top", top);
+        let own_rows: Vec<_> = own.iter().map(|a| album_card(ui, a, true)).collect();
+        set_rows(&ui.models.ar_own, own_rows);
+        sort_artist_albums(ui);
+        let app_rows: Vec<_> = appears.iter().map(|a| album_card(ui, a, true)).collect();
+        set_rows(&ui.models.ar_appears, app_rows);
+    } else {
+        app.set_ar_albums(0);
+        app.set_ar_tracks(0);
+        app.set_ar_cover(Default::default());
+        set_rows(&ui.models.ar_top, Vec::new());
+        replace_list(ui, "artist-top", Vec::new());
+        set_rows(&ui.models.ar_own, Vec::new());
+        set_rows(&ui.models.ar_appears, Vec::new());
+    }
     crate::plugins::add_artist_albums(ui, name);
 }
 

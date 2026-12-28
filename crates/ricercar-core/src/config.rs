@@ -201,6 +201,10 @@ pub struct UiConfig {
     /// Sidebar links not shown: any of "tracks", "genres", "composers",
     /// "favorites", "radio".
     pub sidebar_hidden: Vec<String>,
+    /// Default source for artist pages when several catalogues share a
+    /// name: `"all"` (or empty) combines them, `"library"` is local files
+    /// only, otherwise a plugin id. The artist page can still switch.
+    pub artist_source: String,
 }
 
 impl UiConfig {
@@ -224,6 +228,7 @@ impl Default for UiConfig {
             setup_done: None,
             estimate_word_timing: false,
             sidebar_hidden: Vec::new(),
+            artist_source: String::new(),
         }
     }
 }
@@ -537,6 +542,17 @@ mod tests {
         c.ui.sidebar_hidden = vec!["radio".into(), "composers".into()];
         c.save(&p).unwrap();
         assert_eq!(Config::load(&p).ui.sidebar_hidden, ["radio", "composers"]);
+    }
+
+    #[test]
+    fn artist_source_round_trips() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("config.toml");
+        let mut c = Config::default();
+        assert!(c.ui.artist_source.is_empty());
+        c.ui.artist_source = "soundcloud".into();
+        c.save(&p).unwrap();
+        assert_eq!(Config::load(&p).ui.artist_source, "soundcloud");
     }
 
     #[test]

@@ -79,6 +79,9 @@ pub fn reset_artist(ui: &Ui) {
 /// A plugin artist matching the open artist page: the first one with a
 /// known state gets the heart of the page.
 pub fn offer_artist(ui: &Ui, id: &str, reference: &str) {
+    if !crate::plugins::artist_shows_plugin(ui, id) {
+        return;
+    }
     let uri = plugin_uri(id, reference);
     let Some(f) = known(&uri) else { return };
     if ARTIST.with_borrow(Option::is_some) {

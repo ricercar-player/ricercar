@@ -726,6 +726,16 @@ export component ArtistPage inherits PageScroll {
             font-size: Theme.fs-md;
             color: Theme.text2;
         }
+        if App.ar-sources.length > 1: HorizontalLayout {
+            alignment: start;
+            padding-top: 4px;
+            Dropdown {
+                label: @tr("Source");
+                options: App.ar-sources;
+                selected <=> App.ar-source;
+                changed => { App.ar-source-changed(); }
+            }
+        }
         if App.ar-facts != "": Text {
             text: App.ar-facts;
             font-size: Theme.fs-sm;

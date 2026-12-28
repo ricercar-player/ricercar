@@ -35,6 +35,8 @@ pub struct Extras {
     discovery_rev: Option<u64>,
     /// Interface names behind the settings choice ("" first: all).
     net_ifaces: Vec<String>,
+    /// Artist-source ids behind the settings choice: "all", "library", then plugin ids.
+    artist_sources: Vec<String>,
     /// Devices whose capabilities panel is open, being probed, or failed.
     pub expanded: std::collections::HashSet<String>,
     probing: std::collections::HashSet<String>,
@@ -379,6 +381,7 @@ pub fn load_settings(ui: &Rc<Ui>) {
     app.set_ui_language(crate::text::language_index(&cfg.ui.language));
     app.set_adaptive_colors(cfg.ui.adaptive_colors);
     app.set_estimate_word_timing(cfg.ui.estimate_word_timing);
+    refresh_artist_sources(ui);
     app.set_accent_choice(
         ACCENTS
             .iter()
@@ -386,6 +389,38 @@ pub fn load_settings(ui: &Rc<Ui>) {
             .unwrap_or(0) as i32,
     );
     refresh_library_rows(ui);
+}
+
+/// Artist-page source choices: all sources, the library, then each
+/// signed-in plugin. A saved plugin that is not signed in stays listed.
+pub fn refresh_artist_sources(ui: &Ui) {
+    let pref = ui.ctx.config.read().unwrap().ui.artist_source.clone();
+    let scope = crate::plugins::artist_scope_from_setting(&pref);
+    let mut ids = vec!["all".to_string(), "library".to_string()];
+    let mut labels: Vec<SharedString> = vec![t("All sources").into(), t("Library").into()];
+    for status in ui.ctx.plugins.statuses() {
+        if status.signed_in() {
+            ids.push(status.id.clone());
+            labels.push(status.name.into());
+        }
+    }
+    if let crate::plugins::ArtistScope::Plugin(id) = &scope
+        && !ids.iter().any(|seen| seen == id)
+    {
+        ids.push(id.clone());
+        labels.push(crate::plugins::name_of(ui, id).into());
+    }
+    let selected = match &scope {
+        crate::plugins::ArtistScope::All => 0,
+        crate::plugins::ArtistScope::Local => 1,
+        crate::plugins::ArtistScope::Plugin(id) => {
+            ids.iter().position(|seen| seen == id).unwrap_or(0) as i32
+        }
+    };
+    ui.extras.borrow_mut().artist_sources = ids;
+    let app = ui.app();
+    app.set_artist_source_options(ModelRc::new(VecModel::from(labels)));
+    app.set_artist_source(selected);
 }
 
 /// Choices for the network interface: all, then each interface that is up
@@ -861,6 +896,14 @@ fn settings_changed(ui: &Rc<Ui>) {
         };
         c.ui.adaptive_colors = app.get_adaptive_colors();
         c.ui.estimate_word_timing = app.get_estimate_word_timing();
+        let source = ui
+            .extras
+            .borrow()
+            .artist_sources
+            .get(app.get_artist_source().max(0) as usize)
+            .cloned()
+            .unwrap_or_else(|| "all".into());
+        c.ui.artist_source = source;
         c.ui.sidebar_hidden = [
             ("tracks", app.get_show_tracks()),
             ("genres", app.get_show_genres()),

@@ -550,5 +550,8 @@
 "All {n} tracks are already in “{name}”. Choose whether to add them again.": "Tutte e {n} le tracce sono già in “{name}”. Scegli se aggiungerle di nuovo.",
 "{dup} of {total} tracks are already in “{name}”. Choose whether to skip them or add them again.": "{dup} di {total} tracce sono già in “{name}”. Scegli se saltarle o aggiungerle di nuovo.",
 "Sidebar": "Barra laterale",
-"Pages listed in the sidebar.": "Pagine elencate nella barra laterale."
+"Pages listed in the sidebar.": "Pagine elencate nella barra laterale.",
+"Artist source": "Fonte dell'artista",
+"When several sources have the same artist, artist pages use this one. You can still switch on the artist page.": "Quando più fonti hanno lo stesso artista, le pagine artista usano questa. Può ancora cambiarla nella pagina dell'artista.",
+"All sources": "Tutte le fonti"
 }

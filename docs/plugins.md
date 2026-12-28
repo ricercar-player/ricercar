@@ -324,7 +324,9 @@ Every entry a plugin returns is an **item**:
   plugin artist. A label link opens `browse.list` in the host's generic
   page. Without a ref the host searches by name, which can pick a
   namesake. A queued track keeps its `album_ref` and `artist_ref`, saved
-  sessions included.
+  sessions included. When several sources have the same artist, Settings
+  → Plugins → Artist source chooses the default, and the artist page
+  itself can switch for that visit.
 - `favorite` lets the host show a filled or empty heart for plugins that
   declare `favorites`, and update it after `favorites.set`. Absent, the
   host shows no state; a plugin that knows an item is not a favourite sends

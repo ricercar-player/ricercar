@@ -627,6 +627,14 @@ msgstr[0] "{n} plugin"
 msgstr[1] "{n} plugins"
 
 msgctxt "SettingsPage"
+msgid "Artist source"
+msgstr "Source de l'artiste"
+
+msgctxt "SettingsPage"
+msgid "When several sources have the same artist, artist pages use this one. You can still switch on the artist page."
+msgstr "Quand plusieurs sources ont le même artiste, les pages d'artiste utilisent celle-ci. Vous pouvez encore changer sur la page."
+
+msgctxt "SettingsPage"
 msgid "Scrobbling"
 msgstr "Scrobbling"
 
@@ -1329,6 +1337,10 @@ msgid "{n} track"
 msgid_plural "{n} tracks"
 msgstr[0] "{n} titre"
 msgstr[1] "{n} titres"
+
+msgctxt "ArtistPage"
+msgid "Source"
+msgstr "Source"
 
 msgctxt "ArtistPage"
 msgid "Starting radio…"

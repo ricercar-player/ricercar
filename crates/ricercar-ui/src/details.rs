@@ -93,6 +93,14 @@ pub fn clear_artist(ui: &Ui) {
     app.set_ar_related(ModelRc::default());
     app.set_ar_disco_all(false);
     app.set_ar_radio(false);
+    app.set_ar_sources(ModelRc::default());
+    app.set_ar_source(0);
+}
+
+/// Serial of the artist page load in progress. Late answers for an
+/// earlier load are dropped.
+pub fn artist_load_serial(ui: &Ui) -> u64 {
+    ui.plugins.borrow().details.artist_serial
 }
 
 /// A plugin album on the album page (`card_id`): ask its details.
@@ -135,6 +143,9 @@ fn show_album(ui: &Ui, id: &str, d: ItemDetails) {
 /// such plugin offering a radio gives the page its "Start radio", the first
 /// with details its biography and shelves.
 pub fn artist_found(ui: &Ui, id: &str, reference: &str, name: &str) {
+    if !crate::plugins::artist_shows_plugin(ui, id) {
+        return;
+    }
     let Some(st) = status(ui, id) else { return };
     let (radio, ask, serial) = {
         let mut pv = ui.plugins.borrow_mut();

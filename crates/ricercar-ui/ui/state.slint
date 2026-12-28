@@ -484,6 +484,11 @@ export global App {
     in-out property <bool> ar-disco-all;
     // a plugin that knows this artist can start a radio from it
     in property <bool> ar-radio;
+    // Sources that have this artist. The select shows when there are two
+    // or more: "All sources", then each of them.
+    in property <[string]> ar-sources;
+    in-out property <int> ar-source;
+    callback ar-source-changed();
 
     // ---------------------------------------------------------------- composer page
     in property <string> cp-name;
@@ -657,6 +662,9 @@ export global App {
     in-out property <bool> show-radio: true;
     in-out property <bool> playlists-collapsed;
     in-out property <int> accent-choice;
+    // Settings: default artist-page source. "All sources", "Library", then plugins.
+    in property <[string]> artist-source-options;
+    in-out property <int> artist-source;
     in property <string> version;
     // scroll the settings page to its end (the screenshot tour shows About)
     in property <bool> settings-at-end;

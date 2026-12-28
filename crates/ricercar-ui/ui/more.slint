@@ -554,6 +554,17 @@ export component SettingsPage inherits PageScroll {
                 hint: App.plugin-rows.length == 0 ? @tr("None installed") : @tr("{n} plugin" | "{n} plugins" % App.plugin-rows.length);
                 Button { text: @tr("Open"); icon: Icons.puzzle; clicked => { App.navigate(Page.plugins, ""); } }
             }
+            Divider { }
+            Row {
+                label: @tr("Artist source");
+                hint: @tr("When several sources have the same artist, artist pages use this one. You can still switch on the artist page.");
+                Dropdown {
+                    label: @tr("Artist source");
+                    options: App.artist-source-options;
+                    selected <=> App.artist-source;
+                    changed => { App.settings-changed(); }
+                }
+            }
         }
 
         Group {
