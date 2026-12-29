@@ -329,10 +329,6 @@ msgctxt "BrowseContent"
 msgid "This list is empty."
 msgstr "このリストは空です。"
 
-msgctxt "BrowseContent"
-msgid "Show more"
-msgstr "さらに表示"
-
 msgctxt "DeviceCaps"
 msgid "Sample rates"
 msgstr "サンプルレート"
@@ -1516,6 +1512,10 @@ msgstr[0] "{n} 枚のアルバム"
 msgctxt "SearchPage"
 msgid "Nothing of this kind matches."
 msgstr "この種類に一致する項目はありません。"
+
+msgctxt "BrowsePage"
+msgid "Loading…"
+msgstr "読み込み中…"
 
 msgctxt "SignInDialog"
 msgid "Asking the plugin for a sign-in address…"
