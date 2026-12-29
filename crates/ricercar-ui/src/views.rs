@@ -513,9 +513,21 @@ fn load_playlist(ui: &Rc<Ui>, id: i64) {
         )
     });
     app.set_pl_cover(cover.unwrap_or_default());
-    set_rows(&ui.models.pl_tracks, track_rows(ui, &tracks, opts(true)));
+    set_rows(
+        &ui.models.pl_tracks,
+        track_rows(
+            ui,
+            &tracks,
+            RowOpts {
+                eager: false,
+                ..opts(true)
+            },
+        ),
+    );
+    let n = tracks.len().min(30);
     replace_list(ui, "playlist", tracks);
     ui.st.borrow_mut().pl_order = order;
+    visible(ui, "playlist", 0, n);
 }
 
 pub fn refresh_playlists(ui: &Ui) {

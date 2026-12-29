@@ -330,10 +330,6 @@ msgctxt "BrowseContent"
 msgid "This list is empty."
 msgstr "Cette liste est vide."
 
-msgctxt "BrowseContent"
-msgid "Show more"
-msgstr "Afficher plus"
-
 msgctxt "DeviceCaps"
 msgid "Sample rates"
 msgstr "Fréquences"
@@ -1529,6 +1525,10 @@ msgstr[1] "{n} albums"
 msgctxt "SearchPage"
 msgid "Nothing of this kind matches."
 msgstr "Rien de ce type ne correspond."
+
+msgctxt "BrowsePage"
+msgid "Loading…"
+msgstr "Chargement…"
 
 msgctxt "SignInDialog"
 msgid "Asking the plugin for a sign-in address…"

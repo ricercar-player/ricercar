@@ -774,7 +774,7 @@ fn tracks_of(id: &str, items: &[Item]) -> Vec<Track> {
 fn row_opts(start: usize) -> RowOpts {
     RowOpts {
         cover: true,
-        eager: true,
+        eager: false,
         track_numbers: false,
         discs: false,
         album_artist: None,
@@ -886,6 +886,7 @@ fn fetch_page(ui: &Ui, serial: u64, id: String, reference: String, offset: usize
                             list.extend(tracks);
                         }
                     }
+                    crate::views::visible(ui, "browse", 0, ui.models.br_tracks.row_count().min(40));
                     // Sorted: the whole list is there.
                     app.set_br_more(more && sort.is_none());
                     if let Some(b) = ui.plugins.borrow_mut().browse.as_mut() {
@@ -913,6 +914,9 @@ fn fetch_page(ui: &Ui, serial: u64, id: String, reference: String, offset: usize
 }
 
 fn load_more(ui: &Ui) {
+    if ui.app().get_br_loading() || !ui.app().get_br_more() {
+        return;
+    }
     let (serial, b) = {
         let pv = ui.plugins.borrow();
         (pv.browse_serial, pv.browse.clone())

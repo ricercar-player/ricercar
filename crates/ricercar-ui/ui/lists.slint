@@ -250,7 +250,7 @@ export component TrackLine inherits Rectangle {
     }
 }
 
-/// Non-virtualized table (album/playlist pages live inside a scrolling page).
+/// Non-virtualized table (album pages live inside a scrolling page).
 export component TrackTable inherits VerticalLayout {
     in property <[TrackRow]> rows;
     in property <bool> show-format: true;
@@ -486,13 +486,10 @@ export component BrowseContent inherits VerticalLayout {
         show-cover: true;
         show-plays: false;
     }
-    if more: HorizontalLayout {
-        alignment: center;
-        padding-top: 8px;
-        Button {
-            text: loading ? @tr("Loading…") : @tr("Show more");
-            enabled: !loading;
-            clicked => { root.load-more(); }
-        }
+    if loading && more && (cards.length > 0 || tracks.length > 0): Text {
+        text: @tr("Loading…");
+        font-size: Theme.fs-md;
+        color: Theme.text3;
+        horizontal-alignment: center;
     }
 }
