@@ -81,8 +81,8 @@ pub fn go_to_album(ui: &Rc<Ui>, info: &TrackInfo) {
     crate::plugins::open_track_album(ui, &info);
 }
 
-/// "Go to artist": the artist page (local files, plugins without
-/// `artist_ref`), or the plugin's page of that artist.
+/// "Go to artist": the same artist page a search opens. A plugin
+/// `artist_ref` is kept so that page loads that artist, not a namesake.
 pub fn go_to_artist(ui: &Rc<Ui>, info: &TrackInfo) {
     if info.path.is_some() {
         let name = info
@@ -97,7 +97,7 @@ pub fn go_to_artist(ui: &Rc<Ui>, info: &TrackInfo) {
         let title = non_empty(&info.artist)
             .or(non_empty(&info.album_artist))
             .unwrap_or_else(|| t("Artist").into());
-        return ui.navigate(Page::Browse, &browse_arg(&id, &r, &title), true);
+        return crate::plugins::open_plugin_artist(ui, &id, &r, &title);
     }
     crate::plugins::open_track_artist(ui, &info);
 }
@@ -112,8 +112,8 @@ pub fn track_nav(ui: &Rc<Ui>, tr: &Track, album: bool) {
     }
 }
 
-/// "Go to artist" on a plugin album card: its `artist_ref`, else the
-/// artist page by name.
+/// "Go to artist" on a plugin album card: the artist page, using
+/// `artist_ref` when the plugin gave one.
 pub fn card_artist(ui: &Rc<Ui>, id: &str, reference: &str) {
     let Some(it) = find_item(ui, id, reference) else {
         return;
@@ -122,7 +122,7 @@ pub fn card_artist(ui: &Rc<Ui>, id: &str, reference: &str) {
     match (&it.artist_ref, name) {
         (Some(r), name) => {
             let title = name.unwrap_or_else(|| t("Artist").into());
-            ui.navigate(Page::Browse, &browse_arg(id, r, &title), true);
+            crate::plugins::open_plugin_artist(ui, id, r, &title);
         }
         (None, Some(name)) => ui.navigate(Page::Artist, &name, true),
         (None, None) => {}

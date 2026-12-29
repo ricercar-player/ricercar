@@ -111,6 +111,51 @@ pub struct PluginsView {
     pub action_serial: u64,
     /// Details on the artist and album pages, radios.
     pub details: crate::details::DetailsView,
+    /// Plugin artist the next artist page should load: plugin id, ref, name.
+    /// Set when navigation already knows the artist, so the page does not
+    /// depend on a search by name.
+    pub artist_open: Option<(String, String, String)>,
+    /// Ad-hoc source chosen on the open artist page: name and scope.
+    /// Cleared when the artist page is opened again.
+    pub artist_pick: Option<(String, ArtistScope)>,
+    /// Source the open artist page is showing.
+    pub artist_scope: ArtistScope,
+    /// Sources that have this artist, in the order they were found.
+    pub artist_sources: Vec<ArtistSource>,
+    /// Plugin lookups still out for the open artist page.
+    pub artist_pending: u32,
+    /// The local library has albums by the open artist.
+    pub artist_local: bool,
+    /// Name of the open artist page, for late plugin answers.
+    pub artist_name: String,
+}
+
+/// Where an artist page takes its albums, tracks and details.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum ArtistScope {
+    /// Every source that has the artist, merged.
+    #[default]
+    All,
+    /// Local files only.
+    Local,
+    /// One plugin, by id.
+    Plugin(String),
+}
+
+/// A source that has the open artist.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ArtistSource {
+    Local,
+    Plugin { id: String, name: String },
+}
+
+/// Saved setting → scope. Empty and `"all"` combine every source.
+pub fn artist_scope_from_setting(pref: &str) -> ArtistScope {
+    match pref.trim() {
+        "" | "all" => ArtistScope::All,
+        "library" => ArtistScope::Local,
+        id => ArtistScope::Plugin(id.to_string()),
+    }
 }
 
 impl PluginsView {
@@ -277,6 +322,9 @@ pub fn poll(ui: &Rc<Ui>) {
     refresh_sections(ui, &browsable);
     refresh_search_scopes(ui, &statuses);
     crate::setup::refresh_plugins(ui);
+    if ui.app().get_page() == Page::Settings {
+        crate::extras::refresh_artist_sources(ui);
+    }
     let open = ui.plugins.borrow().signin.clone();
     if let Some(id) = open
         && statuses.iter().any(|s| s.id == id && s.signed_in())
@@ -2132,6 +2180,26 @@ pub fn open_track_artist(ui: &Rc<Ui>, info: &TrackInfo) {
     }
 }
 
+/// Open the artist page for a plugin artist whose ref is already known.
+pub fn open_plugin_artist(ui: &Rc<Ui>, id: &str, reference: &str, name: &str) {
+    ui.plugins.borrow_mut().artist_open =
+        Some((id.to_string(), reference.to_string(), name.to_string()));
+    ui.navigate(Page::Artist, name, true);
+}
+
+/// Artist page opened from a plugin browse argument (`id`, ref, title).
+pub fn open_artist_arg(ui: &Rc<Ui>, arg: &str) {
+    let Some((id, reference, title)) = parse_arg(arg) else {
+        return;
+    };
+    let name = if title.is_empty() {
+        crate::text::t("Artist").to_string()
+    } else {
+        title
+    };
+    open_plugin_artist(ui, &id, &reference, &name);
+}
+
 // ------------------------------------------------------------ libraries
 
 /// Plugin names by id.
@@ -2506,6 +2574,172 @@ fn album_header(ui: &Ui, id: &str, it: &Item) {
     }
 }
 
+/// Start an artist page: choose the source from the page's own pick, or
+/// from Settings, and remember whether the local library has the artist.
+pub fn begin_artist(ui: &Ui, name: &str, local: bool) {
+    let scope = {
+        let pv = ui.plugins.borrow();
+        match &pv.artist_pick {
+            Some((picked, scope)) if picked.eq_ignore_ascii_case(name) => scope.clone(),
+            _ => artist_scope_from_setting(&ui.ctx.config.read().unwrap().ui.artist_source),
+        }
+    };
+    {
+        let mut pv = ui.plugins.borrow_mut();
+        pv.artist_scope = scope;
+        pv.artist_sources.clear();
+        pv.artist_pending = 0;
+        pv.artist_local = local;
+        pv.artist_name = name.to_string();
+    }
+    if local {
+        note_artist_source(ui, ArtistSource::Local);
+    } else {
+        publish_artist_sources(ui);
+    }
+}
+
+/// The open artist page includes local albums.
+pub fn artist_shows_local(ui: &Ui) -> bool {
+    matches!(
+        ui.plugins.borrow().artist_scope,
+        ArtistScope::All | ArtistScope::Local
+    )
+}
+
+/// The open artist page includes this plugin.
+pub fn artist_shows_plugin(ui: &Ui, id: &str) -> bool {
+    match &ui.plugins.borrow().artist_scope {
+        ArtistScope::All => true,
+        ArtistScope::Local => false,
+        ArtistScope::Plugin(want) => want == id,
+    }
+}
+
+fn note_artist_source(ui: &Ui, source: ArtistSource) {
+    let mut pv = ui.plugins.borrow_mut();
+    if pv.artist_sources.iter().any(|s| s == &source) {
+        return;
+    }
+    // One plugin can match the same name twice (library and search).
+    if let ArtistSource::Plugin { id, .. } = &source
+        && pv
+            .artist_sources
+            .iter()
+            .any(|s| matches!(s, ArtistSource::Plugin { id: seen, .. } if seen == id))
+    {
+        return;
+    }
+    pv.artist_sources.push(source);
+    drop(pv);
+    publish_artist_sources(ui);
+}
+
+/// Source select on the artist page: "All sources", then each source that
+/// has the artist. Hidden until two sources have been found.
+fn publish_artist_sources(ui: &Ui) {
+    let pv = ui.plugins.borrow();
+    let sources = pv.artist_sources.clone();
+    let scope = pv.artist_scope.clone();
+    drop(pv);
+    let app = ui.app();
+    if sources.len() < 2 {
+        app.set_ar_sources(ModelRc::default());
+        app.set_ar_source(0);
+        return;
+    }
+    let mut labels: Vec<slint::SharedString> = vec![t("All sources").into()];
+    let mut scopes = vec![ArtistScope::All];
+    if sources.iter().any(|s| matches!(s, ArtistSource::Local)) {
+        labels.push(t("Library").into());
+        scopes.push(ArtistScope::Local);
+    }
+    for source in &sources {
+        if let ArtistSource::Plugin { id, name } = source {
+            labels.push(name.as_str().into());
+            scopes.push(ArtistScope::Plugin(id.clone()));
+        }
+    }
+    let selected = scopes.iter().position(|s| s == &scope).unwrap_or(0) as i32;
+    app.set_ar_sources(ModelRc::new(VecModel::from(labels)));
+    app.set_ar_source(selected);
+}
+
+/// The artist page select changed. Remember it for this visit and reload.
+pub fn artist_source_changed(ui: &Rc<Ui>) {
+    let name = ui.app().get_ar_name().to_string();
+    if name.is_empty() {
+        return;
+    }
+    let index = ui.app().get_ar_source().max(0) as usize;
+    let scope = {
+        let pv = ui.plugins.borrow();
+        let mut scopes = vec![ArtistScope::All];
+        if pv
+            .artist_sources
+            .iter()
+            .any(|s| matches!(s, ArtistSource::Local))
+        {
+            scopes.push(ArtistScope::Local);
+        }
+        for source in &pv.artist_sources {
+            if let ArtistSource::Plugin { id, .. } = source {
+                scopes.push(ArtistScope::Plugin(id.clone()));
+            }
+        }
+        scopes.get(index).cloned().unwrap_or(ArtistScope::All)
+    };
+    ui.plugins.borrow_mut().artist_pick = Some((name, scope));
+    ui.reload_page();
+}
+
+fn artist_scope_found(ui: &Ui) -> bool {
+    let pv = ui.plugins.borrow();
+    match &pv.artist_scope {
+        ArtistScope::All => true,
+        ArtistScope::Local => pv.artist_local,
+        ArtistScope::Plugin(id) => pv
+            .artist_sources
+            .iter()
+            .any(|s| matches!(s, ArtistSource::Plugin { id: seen, .. } if seen == id)),
+    }
+}
+
+/// One plugin lookup for the artist page finished. When every lookup is
+/// in and the chosen source does not have the artist, show every source
+/// that does.
+fn artist_query_done(ui: &Rc<Ui>, name: &str, serial: u64) {
+    if crate::details::artist_load_serial(ui) != serial || ui.app().get_ar_name() != name {
+        return;
+    }
+    {
+        let mut pv = ui.plugins.borrow_mut();
+        pv.artist_pending = pv.artist_pending.saturating_sub(1);
+        if pv.artist_pending > 0 {
+            return;
+        }
+    }
+    if artist_scope_found(ui) {
+        return;
+    }
+    let sources = ui.plugins.borrow().artist_sources.len();
+    if sources == 0 {
+        return;
+    }
+    // One source has the artist: show that one. Several: combine them.
+    let scope = if sources == 1 {
+        match ui.plugins.borrow().artist_sources.first() {
+            Some(ArtistSource::Local) => ArtistScope::Local,
+            Some(ArtistSource::Plugin { id, .. }) => ArtistScope::Plugin(id.clone()),
+            None => ArtistScope::All,
+        }
+    } else {
+        ArtistScope::All
+    };
+    ui.plugins.borrow_mut().artist_pick = Some((name.to_string(), scope));
+    ui.reload_page();
+}
+
 /// On an artist page, the albums plugins have under the same name.
 pub fn add_artist_albums(ui: &Rc<Ui>, name: &str) {
     crate::plugin_favs::reset_artist(ui);
@@ -2526,6 +2760,30 @@ pub fn add_artist_albums(ui: &Rc<Ui>, name: &str) {
         })
         .collect();
     let mut refs = refs;
+    let pinned = {
+        let mut pv = ui.plugins.borrow_mut();
+        match pv.artist_open.take() {
+            Some((id, reference, pinned_name)) if pinned_name.eq_ignore_ascii_case(name) => {
+                Some((id, reference))
+            }
+            _ => None,
+        }
+    };
+    if let Some((id, reference)) = &pinned {
+        refs.retain(|(pid, _, existing)| pid != id || existing == reference);
+        if !refs
+            .iter()
+            .any(|(pid, _, existing)| pid == id && existing == reference)
+        {
+            let pname = host(ui)
+                .statuses()
+                .into_iter()
+                .find(|s| s.id == *id)
+                .map(|s| s.name)
+                .unwrap_or_else(|| id.clone());
+            refs.insert(0, (id.clone(), pname, reference.clone()));
+        }
+    }
     for p in &ui.plugins.borrow().search {
         for a in p
             .artists
@@ -2550,12 +2808,17 @@ pub fn add_artist_albums(ui: &Rc<Ui>, name: &str) {
     for (id, pname) in searched {
         artist_albums(ui, id, pname, name.to_string(), None);
     }
+    if ui.plugins.borrow().artist_pending == 0 {
+        artist_query_done(ui, name, crate::details::artist_load_serial(ui));
+    }
 }
 
 /// Add a plugin artist's albums to the artist page; without a ref, find
 /// the artist first with the plugin's search (same name, any case).
 fn artist_albums(ui: &Ui, id: String, pname: String, name: String, reference: Option<String>) {
     let h = host(ui);
+    let serial = crate::details::artist_load_serial(ui);
+    ui.plugins.borrow_mut().artist_pending += 1;
     std::thread::spawn(move || {
         // Found by the search: the artist item, for its favourite state.
         let mut found: Option<Item> = None;
@@ -2570,45 +2833,65 @@ fn artist_albums(ui: &Ui, id: String, pname: String, name: String, reference: Op
             });
             found.as_ref().map(|i| i.reference.clone())
         });
-        let Some(reference) = reference else { return };
+        let Some(reference) = reference else {
+            post(move |ui| artist_query_done(ui, &name, serial));
+            return;
+        };
         let r = h.browse_list(&id, &reference, 0, 200);
         post(move |ui| {
-            if ui.app().get_ar_name() != name.as_str() {
+            if crate::details::artist_load_serial(ui) != serial
+                || ui.app().get_ar_name() != name.as_str()
+            {
                 return;
             }
             if let Some(it) = &found {
                 crate::plugin_favs::remember(ui, &id, std::slice::from_ref(it));
             }
+            note_artist_source(
+                ui,
+                ArtistSource::Plugin {
+                    id: id.clone(),
+                    name: pname.clone(),
+                },
+            );
             crate::plugin_favs::offer_artist(ui, &id, &reference);
             crate::details::artist_found(ui, &id, &reference, &name);
-            let Ok((items, _, _)) = r else { return };
-            crate::plugin_menu::remember(ui, &id, &items);
-            let cards: Vec<AlbumCard> = items
-                .iter()
-                .filter(|i| i.kind == ItemKind::Album)
-                .map(|i| album_card(ui, &id, &pname, i, true))
-                .collect();
-            if cards.is_empty() {
-                return;
+            let show = artist_shows_plugin(ui, &id);
+            if show && let Ok((items, _, _)) = r {
+                crate::plugin_menu::remember(ui, &id, &items);
+                let cards: Vec<AlbumCard> = items
+                    .iter()
+                    .filter(|i| i.kind == ItemKind::Album)
+                    .map(|i| album_card(ui, &id, &pname, i, true))
+                    .collect();
+                if !cards.is_empty() {
+                    let app = ui.app();
+                    app.set_ar_albums(app.get_ar_albums() + cards.len() as i32);
+                    let counts: Option<Vec<u32>> = items
+                        .iter()
+                        .filter(|i| i.kind == ItemKind::Album)
+                        .map(|i| i.track_count)
+                        .collect();
+                    let known = app.get_ar_tracks();
+                    app.set_ar_tracks(match counts {
+                        Some(c) if known >= 0 => known + c.iter().sum::<u32>() as i32,
+                        _ => -1,
+                    });
+                    if app.get_ar_cover().size().width == 0
+                        && let Some(url) = items.iter().find_map(art_url)
+                    {
+                        app.set_ar_cover(ui.cover(
+                            &url,
+                            Source::Url(url.clone()),
+                            None,
+                            crate::app::LARGE,
+                        ));
+                    }
+                    ui.models.ar_own.extend(cards);
+                    crate::views::sort_artist_albums(ui);
+                }
             }
-            let app = ui.app();
-            app.set_ar_albums(app.get_ar_albums() + cards.len() as i32);
-            let counts: Option<Vec<u32>> = items
-                .iter()
-                .filter(|i| i.kind == ItemKind::Album)
-                .map(|i| i.track_count)
-                .collect();
-            let known = app.get_ar_tracks();
-            app.set_ar_tracks(match counts {
-                Some(c) if known >= 0 => known + c.iter().sum::<u32>() as i32,
-                _ => -1,
-            });
-            if app.get_ar_cover().size().width == 0
-                && let Some(url) = items.iter().find_map(art_url)
-            {
-                app.set_ar_cover(ui.cover(&url, Source::Url(url.clone()), None, crate::app::LARGE));
-            }
-            ui.models.ar_own.extend(cards);
+            artist_query_done(ui, &name, serial);
         });
     });
 }
@@ -3246,6 +3529,7 @@ pub fn wire(ui: &Rc<Ui>) {
         })
     });
     app.on_library_source_changed(|| with_ui(|ui| ui.reload_page()));
+    app.on_ar_source_changed(|| with_ui(artist_source_changed));
     app.on_search_scope_changed(|| {
         with_ui(|ui| {
             let q = ui.app().get_search_text().to_string();
@@ -3260,6 +3544,17 @@ pub fn wire(ui: &Rc<Ui>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn artist_source_setting_maps_to_a_scope() {
+        assert_eq!(artist_scope_from_setting(""), ArtistScope::All);
+        assert_eq!(artist_scope_from_setting("all"), ArtistScope::All);
+        assert_eq!(artist_scope_from_setting("library"), ArtistScope::Local);
+        assert_eq!(
+            artist_scope_from_setting("soundcloud"),
+            ArtistScope::Plugin("soundcloud".into())
+        );
+    }
 
     #[test]
     fn search_matches_every_word_and_alternates_sources() {

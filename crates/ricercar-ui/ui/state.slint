@@ -362,6 +362,8 @@ export global App {
     callback album-activate(string);
     callback album-action(string, string);
     callback artist-activate(string);
+    // Plugin album artist link: browse argument of that artist.
+    callback artist-browse(string);
     in property <[MenuEntry]> track-menu;
     // The plugin item under the open context menu (set by `menu-opened`):
     // its own actions, shown below the host's, and whether "Go to album"
@@ -475,9 +477,18 @@ export global App {
     in property <string> ar-bio;
     in property <string> ar-bio-source;
     in property <string> ar-facts;
+    // Track-only shelves from plugin details ("Top tracks"), shown above the discography.
+    in property <[DetailShelf]> ar-hits;
     in property <[DetailShelf]> ar-related;
+    // Discography shows the five newest albums until View more.
+    in-out property <bool> ar-disco-all;
     // a plugin that knows this artist can start a radio from it
     in property <bool> ar-radio;
+    // Sources that have this artist. The select shows when there are two
+    // or more: "All sources", then each of them.
+    in property <[string]> ar-sources;
+    in-out property <int> ar-source;
+    callback ar-source-changed();
 
     // ---------------------------------------------------------------- composer page
     in property <string> cp-name;
@@ -651,6 +662,9 @@ export global App {
     in-out property <bool> show-radio: true;
     in-out property <bool> playlists-collapsed;
     in-out property <int> accent-choice;
+    // Settings: default artist-page source. "All sources", "Library", then plugins.
+    in property <[string]> artist-source-options;
+    in-out property <int> artist-source;
     in property <string> version;
     // scroll the settings page to its end (the screenshot tour shows About)
     in property <bool> settings-at-end;

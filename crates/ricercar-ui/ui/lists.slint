@@ -175,9 +175,13 @@ export component TrackLine inherits Rectangle {
                 Text {
                     text: item.artist;
                     font-size: Theme.fs-sm;
-                    color: Theme.text2;
+                    color: ar.has-hover ? Theme.text : Theme.text2;
                     overflow: elide;
                     horizontal-stretch: 1;
+                    ar := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { App.track-action(root.list, root.index, "artist"); }
+                    }
                 }
             }
         }
@@ -412,9 +416,12 @@ export component AlbumFlow inherits Rectangle {
     in property <string> playing-album;
     in property <length> min-tile: 168px;
     in property <length> gap: 24px;
+    // How many albums to draw. The artist discography starts at five.
+    in property <int> limit: 100000;
     private property <int> cols: max(1, floor((self.width + gap) / (min-tile + gap)));
     private property <length> tile: (self.width - (cols - 1) * gap) / cols;
-    private property <int> rows: ceil(albums.length / cols);
+    private property <int> shown: min(albums.length, max(0, limit));
+    private property <int> rows: ceil(shown / cols);
     height: rows * (tile + 52px + 28px);
     for r in rows: HorizontalLayout {
         y: r * (tile + 52px + 28px);
@@ -425,7 +432,7 @@ export component AlbumFlow inherits Rectangle {
             width: tile;
             property <int> idx: r * cols + c;
             property <AlbumCard> a: albums[idx];
-            if idx < albums.length: AlbumTile {
+            if idx < shown: AlbumTile {
                 size: tile;
                 cover: a.cover;
                 title: a.title;

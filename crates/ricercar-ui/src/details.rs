@@ -11,7 +11,7 @@ use ricercar_core::library::Track;
 use ricercar_core::plugin::{
     Item, ItemDetails, ItemKind, PluginStatus, RunState, Shelf, parse_plugin_uri, plugin_uri,
 };
-use slint::{ModelRc, VecModel};
+use slint::{Model, ModelRc, VecModel};
 
 use crate::app::{RowOpts, Rows, THUMB, TILE, Ui, model, post, track_rows, with_ui};
 use crate::images::Source;
@@ -89,8 +89,18 @@ pub fn clear_artist(ui: &Ui) {
     app.set_ar_bio("".into());
     app.set_ar_bio_source("".into());
     app.set_ar_facts("".into());
+    app.set_ar_hits(ModelRc::default());
     app.set_ar_related(ModelRc::default());
+    app.set_ar_disco_all(false);
     app.set_ar_radio(false);
+    app.set_ar_sources(ModelRc::default());
+    app.set_ar_source(0);
+}
+
+/// Serial of the artist page load in progress. Late answers for an
+/// earlier load are dropped.
+pub fn artist_load_serial(ui: &Ui) -> u64 {
+    ui.plugins.borrow().details.artist_serial
 }
 
 /// A plugin album on the album page (`card_id`): ask its details.
@@ -133,6 +143,9 @@ fn show_album(ui: &Ui, id: &str, d: ItemDetails) {
 /// such plugin offering a radio gives the page its "Start radio", the first
 /// with details its biography and shelves.
 pub fn artist_found(ui: &Ui, id: &str, reference: &str, name: &str) {
+    if !crate::plugins::artist_shows_plugin(ui, id) {
+        return;
+    }
     let Some(st) = status(ui, id) else { return };
     let (radio, ask, serial) = {
         let mut pv = ui.plugins.borrow_mut();
@@ -185,8 +198,17 @@ fn show_artist(ui: &Ui, id: &str, d: ItemDetails) {
     }
     app.set_ar_facts(facts_line(&d).into());
     let rows = shelves(ui, id, ARTIST_LISTS, &d.related);
-    app.set_ar_related(shelf_model(&rows));
-    ui.plugins.borrow_mut().details.artist = rows;
+    let (hits, rest): (Vec<_>, Vec<_>) = rows.into_iter().partition(track_shelf);
+    app.set_ar_hits(shelf_model(&hits));
+    app.set_ar_related(shelf_model(&rest));
+    let mut kept = hits;
+    kept.extend(rest);
+    ui.plugins.borrow_mut().details.artist = kept;
+}
+
+/// A related shelf that is only tracks, such as "Top tracks".
+fn track_shelf(s: &ShelfRows) -> bool {
+    s.tracks.row_count() > 0 && s.cards.row_count() == 0 && s.artists.row_count() == 0
 }
 
 /// "Label: Demo Records · Released: 2024".

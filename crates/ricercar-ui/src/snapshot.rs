@@ -1515,23 +1515,14 @@ fn plugins_tour(dir: std::path::PathBuf) {
             ),
         ),
         (
+            // Go to artist opens the artist page, same as a search.
             "plugin-artist",
-            (400, Box::new(|ui| ui.app().invoke_go_to_artist())),
+            (1200, Box::new(|ui| ui.app().invoke_go_to_artist())),
         ),
         (
-            // A plugin artist (its artist_ref) with its actions menu.
+            // The artist page after Go to artist: biography and top tracks.
             "plugin-artist-menu",
-            (
-                1200,
-                Box::new(move |ui| {
-                    let tm = ui.window.global::<crate::TrackMenu>();
-                    tm.set_album_id(ui.app().get_br_menu_id());
-                    tm.set_album_plugin(true);
-                    tm.set_x(300.0);
-                    tm.set_y(200.0);
-                    tm.set_album_serial(tm.get_album_serial() + 1);
-                }),
-            ),
+            (1200, Box::new(|_ui| {})),
         ),
         (
             "plugin-home",

@@ -534,7 +534,7 @@ export component AlbumPage inherits PageScroll {
                             clicked => {
                                 // a plugin album's artist, when the plugin gave its ref
                                 if App.al-plugin && App.al-artist-arg != "" {
-                                    App.navigate(Page.browse, App.al-artist-arg);
+                                    App.artist-browse(App.al-artist-arg);
                                 } else {
                                     App.artist-activate(App.al-artist);
                                 }
@@ -726,6 +726,16 @@ export component ArtistPage inherits PageScroll {
             font-size: Theme.fs-md;
             color: Theme.text2;
         }
+        if App.ar-sources.length > 1: HorizontalLayout {
+            alignment: start;
+            padding-top: 4px;
+            Dropdown {
+                label: @tr("Source");
+                options: App.ar-sources;
+                selected <=> App.ar-source;
+                changed => { App.ar-source-changed(); }
+            }
+        }
         if App.ar-facts != "": Text {
             text: App.ar-facts;
             font-size: Theme.fs-sm;
@@ -762,14 +772,7 @@ export component ArtistPage inherits PageScroll {
             }
         }
     }
-    if App.ar-own.length > 0: VerticalLayout {
-        padding-left: 32px;
-        padding-right: 32px;
-        padding-top: 28px;
-        spacing: 12px;
-        SectionTitle { text: @tr("Discography"); }
-        AlbumFlow { albums: App.ar-own; playing-album: App.album-id; }
-    }
+    if App.ar-hits.length > 0: DetailShelves { shelves: App.ar-hits; }
     if App.ar-top.length > 0: VerticalLayout {
         padding-left: 16px;
         padding-right: 16px;
@@ -777,6 +780,25 @@ export component ArtistPage inherits PageScroll {
         spacing: 8px;
         HorizontalLayout { padding-left: 16px; SectionTitle { text: @tr("Most played"); } }
         TrackTable { rows: App.ar-top; list: "artist-top"; show-cover: true; show-plays: true; header: false; }
+    }
+    if App.ar-own.length > 0: VerticalLayout {
+        padding-left: 32px;
+        padding-right: 32px;
+        padding-top: 28px;
+        spacing: 12px;
+        SectionTitle { text: @tr("Discography"); }
+        AlbumFlow {
+            albums: App.ar-own;
+            playing-album: App.album-id;
+            limit: App.ar-disco-all ? 100000 : 5;
+        }
+        if App.ar-own.length > 5 && !App.ar-disco-all: HorizontalLayout {
+            alignment: start;
+            Button {
+                text: @tr("View more");
+                clicked => { App.ar-disco-all = true; }
+            }
+        }
     }
     if App.ar-appears.length > 0: VerticalLayout {
         padding-left: 32px;

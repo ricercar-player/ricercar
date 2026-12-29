@@ -410,6 +410,11 @@ impl Ui {
             }
         }
         self.loader.borrow_mut().cancel_pending();
+        // A fresh visit uses the saved artist source. The select on the
+        // page reloads without coming through here, so that choice stays.
+        if page == Page::Artist {
+            self.plugins.borrow_mut().artist_pick = None;
+        }
         {
             let _p = crate::profile::span(format!("page {page:?}: load"));
             crate::views::load(self, page, arg);

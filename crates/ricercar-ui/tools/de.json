@@ -217,6 +217,7 @@
 "Pick up where you left off": "Mach dort weiter, wo du aufgehört hast",
 "Most played": "Meistgespielt",
 "Discography": "Diskografie",
+"View more": "Mehr anzeigen",
 "Also appears on": "Auch enthalten auf",
 "Format": "Format",
 "NOT SUPPORTED BY THE DAC": "VOM DAC NICHT UNTERSTÜTZT",
@@ -549,5 +550,8 @@
 "All {n} tracks are already in “{name}”. Choose whether to add them again.": "Alle {n} Titel sind bereits in „{name}“. Wählen Sie, ob sie erneut hinzugefügt werden sollen.",
 "{dup} of {total} tracks are already in “{name}”. Choose whether to skip them or add them again.": "{dup} von {total} Titeln sind bereits in „{name}“. Wählen Sie, ob sie übersprungen oder erneut hinzugefügt werden sollen.",
 "Sidebar": "Seitenleiste",
-"Pages listed in the sidebar.": "Seiten, die in der Seitenleiste stehen."
+"Pages listed in the sidebar.": "Seiten, die in der Seitenleiste stehen.",
+"Artist source": "Künstlerquelle",
+"When several sources have the same artist, artist pages use this one. You can still switch on the artist page.": "Wenn mehrere Quellen denselben Künstler haben, verwenden Künstlerseiten diese. Auf der Künstlerseite können Sie weiterhin wechseln.",
+"All sources": "Alle Quellen"
 }
