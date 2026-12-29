@@ -3,7 +3,7 @@ import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
 import { App, Page, AlbumCard, TrackRow } from "state.slint";
 import { Icon, IconButton, Button, Badge, Cover, SectionTitle, Segmented, Dropdown, ArtistTile, AlbumTile, EmptyState, FocusRing } from "widgets.slint";
-import { TrackTable, TrackListView, AlbumShelf, AlbumGrid, AlbumFlow, TrackMenu, BrowseContent } from "lists.slint";
+import { TrackTable, TrackListView, TrackHeader, TrackLine, AlbumShelf, AlbumGrid, AlbumFlow, TrackMenu, BrowseContent } from "lists.slint";
 import { Biography, DetailShelves } from "details.slint";
 
 /// Top bar with history arrows and a title that appears once scrolled.
@@ -1102,63 +1102,158 @@ export component FavoritesPage inherits PageScroll {
 
 // ------------------------------------------------------------------ playlist
 
-export component PlaylistPage inherits PageScroll {
-    title: App.pl-name;
-    fade-at: 220px;
-    HorizontalLayout {
-        padding-left: 32px;
-        padding-right: 32px;
-        padding-top: 8px;
-        spacing: 28px;
-        height: 240px;
-        Cover {
-            width: 200px;
-            height: 200px;
-            source: App.pl-cover;
-            placeholder: Icons.list-music;
-            drop-shadow-blur: 24px;
-            drop-shadow-offset-y: 10px;
-            drop-shadow-color: #00000066;
-        }
-        VerticalLayout {
-            alignment: end;
-            spacing: 8px;
-            padding-bottom: 40px;
-            Text {
-                text: App.pl-name;
-                font-family: Theme.display;
-                font-size: Theme.fs-hero;
-                font-weight: 800;
-                letter-spacing: -1.2px;
-                color: Theme.text;
-                overflow: elide;
+export component PlaylistPage inherits Rectangle {
+    clip: true;
+    // ListView rows must share one height. Blank rows reserve the header,
+    // which scrolls away with the list.
+    private property <int> pad: max(1, ceil((head-body.preferred-height + 42px) / 52px));
+    private property <int> slots: pad + App.pl-tracks.length + 1;
+    private property <int> first: max(0, floor(-lv.content-y / 52px) - pad);
+    private property <string> window-key: first + ":" + lv.height / 1px + ":" + App.pl-tracks.length + ":" + pad;
+    changed window-key => {
+        App.visible("playlist", first, min(App.pl-tracks.length, first + ceil(lv.height / 52px) + 4));
+    }
+    if App.pl-tracks.length == 0: PageScroll {
+        title: App.pl-name;
+        fade-at: 220px;
+        HorizontalLayout {
+            padding-left: 32px;
+            padding-right: 32px;
+            padding-top: 8px;
+            spacing: 28px;
+            height: 240px;
+            Cover {
+                width: 200px;
+                height: 200px;
+                source: App.pl-cover;
+                placeholder: Icons.list-music;
+                drop-shadow-blur: 24px;
+                drop-shadow-offset-y: 10px;
+                drop-shadow-color: #00000066;
             }
-            Text {
-                text: @tr("{n} track" | "{n} tracks" % App.pl-count) + (App.pl-duration != "" ? " · " + App.pl-duration : "");
-                font-size: Theme.fs-md;
-                color: Theme.text2;
+            VerticalLayout {
+                alignment: end;
+                spacing: 8px;
+                padding-bottom: 40px;
+                Text {
+                    text: App.pl-name;
+                    font-family: Theme.display;
+                    font-size: Theme.fs-hero;
+                    font-weight: 800;
+                    letter-spacing: -1.2px;
+                    color: Theme.text;
+                    overflow: elide;
+                }
+                Text {
+                    text: @tr("{n} track" | "{n} tracks" % App.pl-count) + (App.pl-duration != "" ? " · " + App.pl-duration : "");
+                    font-size: Theme.fs-md;
+                    color: Theme.text2;
+                }
+            }
+        }
+        ActionBar {
+            padding-left: 32px;
+            padding-right: 32px;
+            padding-bottom: 16px;
+            menu-id: App.pl-card;
+            sortable: false;
+            play => { App.playlist-play(App.pl-id, false); }
+            shuffle => { App.playlist-play(App.pl-id, true); }
+            queue => { App.album-action(App.pl-card, "queue"); }
+        }
+        EmptyState {
+            icon: Icons.list-plus;
+            title: @tr("This playlist is empty");
+            body: @tr("Right-click any track and choose “Add to playlist”.");
+        }
+    }
+    lv := ListView {
+        visible: App.pl-tracks.length > 0;
+        width: parent.width;
+        height: parent.height;
+        for slot[i] in root.slots: Rectangle {
+            height: 52px;
+            if i >= root.pad && i < root.pad + App.pl-tracks.length: HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                TrackLine {
+                    item: App.pl-tracks[i - root.pad];
+                    index: i - root.pad;
+                    list: "playlist";
+                    show-cover: true;
+                }
             }
         }
     }
-    ActionBar {
-        padding-left: 32px;
-        padding-right: 32px;
-        padding-bottom: 16px;
-        menu-id: App.pl-card;
-        sortable: App.pl-tracks.length > 1;
-        play => { App.playlist-play(App.pl-id, false); }
-        shuffle => { App.playlist-play(App.pl-id, true); }
-        queue => { App.album-action(App.pl-card, "queue"); }
+    Rectangle {
+        visible: App.pl-tracks.length > 0;
+        y: lv.content-y;
+        width: parent.width;
+        height: root.pad * 52px;
+        clip: true;
+        head-body := VerticalLayout {
+            y: 0;
+            width: parent.width;
+            height: self.preferred-height;
+            spacing: 0;
+            Rectangle { height: 56px; }
+            HorizontalLayout {
+                padding-left: 32px;
+                padding-right: 32px;
+                padding-top: 8px;
+                spacing: 28px;
+                height: 240px;
+                Cover {
+                    width: 200px;
+                    height: 200px;
+                    source: App.pl-cover;
+                    placeholder: Icons.list-music;
+                    drop-shadow-blur: 24px;
+                    drop-shadow-offset-y: 10px;
+                    drop-shadow-color: #00000066;
+                }
+                VerticalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    padding-bottom: 40px;
+                    Text {
+                        text: App.pl-name;
+                        font-family: Theme.display;
+                        font-size: Theme.fs-hero;
+                        font-weight: 800;
+                        letter-spacing: -1.2px;
+                        color: Theme.text;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: @tr("{n} track" | "{n} tracks" % App.pl-count) + (App.pl-duration != "" ? " · " + App.pl-duration : "");
+                        font-size: Theme.fs-md;
+                        color: Theme.text2;
+                    }
+                }
+            }
+            ActionBar {
+                padding-left: 32px;
+                padding-right: 32px;
+                padding-bottom: 16px;
+                menu-id: App.pl-card;
+                sortable: App.pl-tracks.length > 1;
+                play => { App.playlist-play(App.pl-id, false); }
+                shuffle => { App.playlist-play(App.pl-id, true); }
+                queue => { App.album-action(App.pl-card, "queue"); }
+            }
+        }
+        TrackHeader {
+            x: 16px;
+            y: parent.height - 42px;
+            width: parent.width - 32px;
+            show-cover: true;
+        }
     }
-    if App.pl-tracks.length == 0: EmptyState {
-        icon: Icons.list-plus;
-        title: @tr("This playlist is empty");
-        body: @tr("Right-click any track and choose “Add to playlist”.");
-    }
-    VerticalLayout {
-        padding-left: 16px;
-        padding-right: 16px;
-        if App.pl-tracks.length > 0: TrackTable { rows: App.pl-tracks; list: "playlist"; show-cover: true; }
+    if App.pl-tracks.length > 0: TopBar {
+        y: 0;
+        title: App.pl-name;
+        fade: max(0, min(1, (-lv.content-y - 220px) / 60px));
     }
 }
 

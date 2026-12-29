@@ -1,65 +1,194 @@
 // Source plugins (docs/plugins.md): the generic browse page, the sign-in
 // and settings dialogs. Everything a plugin sends is shown as plain text.
 
-import { ComboBox } from "std-widgets.slint";
+import { ComboBox, ListView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
 import { App } from "state.slint";
 import { Button, IconButton, TextField, Toggle, Segmented, SectionTitle } from "widgets.slint";
-import { BrowseContent } from "lists.slint";
-import { PageScroll, ActionBar } from "pages.slint";
+import { BrowseContent, TrackHeader, TrackLine } from "lists.slint";
+import { PageScroll, ActionBar, TopBar } from "pages.slint";
 
 /// A list from a plugin (sidebar section, album, playlist, folder).
-export component BrowsePage inherits PageScroll {
-    title: App.br-title;
-    fade-at: 40px;
-    VerticalLayout {
-        padding-left: 32px;
-        padding-right: 32px;
-        spacing: 12px;
-        Text {
-            text: App.br-title;
-            font-family: Theme.display;
-            font-size: Theme.fs-3xl;
-            font-weight: 800;
-            letter-spacing: -0.8px;
-            color: Theme.text;
-            overflow: elide;
+export component BrowsePage inherits Rectangle {
+    clip: true;
+    function maybe-more() {
+        if App.br-more && !App.br-loading {
+            App.br-load-more();
         }
-        if App.br-sub != "": Text {
-            text: App.br-sub;
-            font-size: Theme.fs-md;
-            color: Theme.text2;
-            overflow: elide;
+    }
+    // Folders and other card lists still scroll as a page. The next page
+    // is fetched before the bottom, with no Show more button.
+    cards := PageScroll {
+        visible: App.br-tracks.length == 0;
+        title: App.br-title;
+        fade-at: 40px;
+        VerticalLayout {
+            padding-left: 32px;
+            padding-right: 32px;
+            spacing: 12px;
+            Text {
+                text: App.br-title;
+                font-family: Theme.display;
+                font-size: Theme.fs-3xl;
+                font-weight: 800;
+                letter-spacing: -0.8px;
+                color: Theme.text;
+                overflow: elide;
+            }
+            if App.br-sub != "": Text {
+                text: App.br-sub;
+                font-size: Theme.fs-md;
+                color: Theme.text2;
+                overflow: elide;
+            }
+            if App.br-actions || App.br-editable: ActionBar {
+                padding-top: 8px;
+                padding-bottom: 8px;
+                can-play: false;
+                can-queue: false;
+                fav-shown: App.br-fav-shown;
+                fav: App.br-fav;
+                menu-id: App.br-menu-id;
+                menu-plugin: true;
+                sortable: false;
+                toggle-fav => { App.album-action(App.br-menu-id, "fav"); }
+            }
+            BrowseContent {
+                cards: App.br-cards;
+                tracks: App.br-tracks;
+                list: "browse";
+                loading: App.br-loading;
+                more: App.br-more;
+                error: App.br-error;
+                auth: App.br-auth;
+                load-more => { App.br-load-more(); }
+                sign-in => { App.br-sign-in(); }
+            }
         }
-        // Its tracks, its heart and its menu (the plugin's actions; rename
-        // and delete for a playlist the user owns).
-        if App.br-tracks.length > 0 || App.br-actions || App.br-editable: ActionBar {
-            padding-top: 8px;
-            padding-bottom: 8px;
-            can-play: App.br-tracks.length > 0;
-            can-queue: App.br-tracks.length > 0;
-            fav-shown: App.br-fav-shown;
-            fav: App.br-fav;
-            menu-id: App.br-menu-id;
-            menu-plugin: true;
-            sortable: App.br-playlist && (App.br-tracks.length > 1 || App.playlist-sort != 0);
-            play => { App.br-play(false); }
-            shuffle => { App.br-play(true); }
-            toggle-fav => { App.album-action(App.br-menu-id, "fav"); }
-            queue => { App.album-action(App.br-menu-id, "queue"); }
+    }
+    private property <string> card-key: (App.br-more ? "1" : "0") + (App.br-loading ? "1" : "0") + ":" + App.br-cards.length + ":" + App.br-tracks.length + ":" + cards.scroll-y / 1px + ":" + cards.max-scroll / 1px;
+    changed card-key => {
+        if App.br-tracks.length == 0 && cards.scroll-y - cards.max-scroll < 600px {
+            root.maybe-more();
         }
-        BrowseContent {
-            cards: App.br-cards;
-            tracks: App.br-tracks;
-            list: "browse";
-            loading: App.br-loading;
-            more: App.br-more;
-            error: App.br-error;
-            auth: App.br-auth;
-            load-more => { App.br-load-more(); }
-            sign-in => { App.br-sign-in(); }
+    }
+    // Track lists, including plugin playlists, are virtualized. Blank rows
+    // reserve the header so every ListView row stays 52px. The next page is
+    // fetched before the end, with no Show more button.
+    private property <int> pad: max(1, ceil((head-body.preferred-height + 42px) / 52px));
+    private property <int> slots: pad + App.br-tracks.length + 1;
+    private property <int> first: max(0, floor(-lv.content-y / 52px) - pad);
+    private property <string> window-key: first + ":" + lv.height / 1px + ":" + App.br-tracks.length + ":" + pad;
+    changed window-key => {
+        App.visible("browse", first, min(App.br-tracks.length, first + ceil(lv.height / 52px) + 4));
+    }
+    private property <length> remain: lv.content-height + lv.content-y - lv.visible-height;
+    private property <string> more-key: remain / 1px + ":" + (App.br-more ? "1" : "0") + (App.br-loading ? "1" : "0") + ":" + App.br-tracks.length;
+    changed more-key => {
+        if App.br-tracks.length > 0 && remain < max(lv.visible-height, 480px) {
+            root.maybe-more();
         }
+    }
+    lv := ListView {
+        visible: App.br-tracks.length > 0;
+        width: parent.width;
+        height: parent.height;
+        for slot[i] in root.slots: Rectangle {
+            height: 52px;
+            if i >= root.pad && i < root.pad + App.br-tracks.length: HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                TrackLine {
+                    item: App.br-tracks[i - root.pad];
+                    index: i - root.pad;
+                    list: "browse";
+                    show-cover: true;
+                    show-plays: false;
+                }
+            }
+            if i == root.slots - 1 && App.br-loading && App.br-more: Text {
+                text: @tr("Loading…");
+                font-size: Theme.fs-md;
+                color: Theme.text3;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+    Rectangle {
+        visible: App.br-tracks.length > 0;
+        y: lv.content-y;
+        width: parent.width;
+        height: root.pad * 52px;
+        clip: true;
+        head-body := VerticalLayout {
+            y: 0;
+            width: parent.width;
+            height: self.preferred-height;
+            spacing: 12px;
+            Rectangle { height: 56px; }
+            VerticalLayout {
+                padding-left: 32px;
+                padding-right: 32px;
+                spacing: 12px;
+                Text {
+                    text: App.br-title;
+                    font-family: Theme.display;
+                    font-size: Theme.fs-3xl;
+                    font-weight: 800;
+                    letter-spacing: -0.8px;
+                    color: Theme.text;
+                    overflow: elide;
+                }
+                if App.br-sub != "": Text {
+                    text: App.br-sub;
+                    font-size: Theme.fs-md;
+                    color: Theme.text2;
+                    overflow: elide;
+                }
+                ActionBar {
+                    padding-top: 8px;
+                    padding-bottom: 8px;
+                    can-play: true;
+                    can-queue: true;
+                    fav-shown: App.br-fav-shown;
+                    fav: App.br-fav;
+                    menu-id: App.br-menu-id;
+                    menu-plugin: true;
+                    sortable: App.br-playlist && (App.br-tracks.length > 1 || App.playlist-sort != 0);
+                    play => { App.br-play(false); }
+                    shuffle => { App.br-play(true); }
+                    toggle-fav => { App.album-action(App.br-menu-id, "fav"); }
+                    queue => { App.album-action(App.br-menu-id, "queue"); }
+                }
+            }
+            if App.br-cards.length > 0: VerticalLayout {
+                padding-left: 32px;
+                padding-right: 32px;
+                BrowseContent {
+                    cards: App.br-cards;
+                    tracks: [];
+                    list: "browse";
+                    loading: false;
+                    more: false;
+                    error: "";
+                    auth: false;
+                }
+            }
+        }
+        TrackHeader {
+            x: 16px;
+            y: parent.height - 42px;
+            width: parent.width - 32px;
+            show-cover: true;
+            show-plays: false;
+        }
+    }
+    if App.br-tracks.length > 0: TopBar {
+        y: 0;
+        title: App.br-title;
+        fade: max(0, min(1, (-lv.content-y - 40px) / 60px));
     }
 }
 
